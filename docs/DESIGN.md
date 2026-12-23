@@ -1,8 +1,8 @@
 # AI reports for restaurants and cafés: system design
 
-**Status:** design, 23 December 2026. There is no application code yet. Parts of the design were tried in a lab with mock data. [Section 23](#23-what-has-been-tried) says what was tried and what was not. The files of the lab are in the folder [`lab`](lab/).
+**Status:** 23 December 2026. The system described here is built and its code is in this repository. All tests without a model pass. The application has not yet talked to the real model: this needs a key of the provider. [Section 23](#23-what-has-been-tried) says exactly what was tried and what was not. The [README](../README.md) says how to start the application. The files of the first trials are in the folder [`lab`](lab/).
 
-**The examples:** almost all examples use one mock business, *Restaurant Two*, with the branches Central and North. "Now" is Tuesday, 22 December 2026, 09:30. Amounts are in thousand toman. The figures are real query results on the mock data. The names are translated from Persian.
+**The examples:** almost all examples use one mock business, *Restaurant Two*, with the branches Central and North. "Now" is Tuesday, 22 December 2026, 09:30. Amounts are in thousand toman. The figures are real query results on the mock data of the first trials. The application makes its own mock data with the same planted events, so its figures are similar but not the same. The names are translated from Persian.
 
 ## Contents
 
@@ -241,12 +241,15 @@ The system is one Spring Boot application with clearly separated packages.
 | `agent` | The loop: `ChatClient`, tools, guide, budget |
 | `results` | Stores complete results, gives the model its short view, makes Excel files |
 | `answer` | Number check, blocks, labels, charts |
-| `conversation` | Questions, runs, steps, progress events, feedback |
+| `questions` | Takes a question, starts and ends its run, sends the events, quick questions, stored answers |
+| `conversation` | The tables of conversations, runs and steps |
 | `limits` | Rates, daily quotas, money, parallel runs |
 | `gaps` | Tickets for missing data and missing reports |
-| `pack.restaurant` | Everything that is special about restaurants: the six ready-made reports with their endpoints and tools, guide text, list of views, quick questions, test questions |
+| `admin` | Tickets and badly rated answers, for our own staff |
+| `calendar` | Gregorian and Persian calendar |
+| `pack.restaurant` | Everything that is special about restaurants: the six ready-made reports with their endpoints and tools, guide text, list of views, quick questions, mock data |
 
-Only `agent` and the tool classes in `pack.restaurant` know Spring AI. The reports themselves and `data` do not know that a model exists. They would work unchanged if the assistant were switched off.
+Only `agent` and the tool classes in `pack.restaurant` know Spring AI. The reports themselves and `data` do not know that a model exists. They would work unchanged if the assistant were switched off. A test (`ArchitectureTest`) fails if a package begins to use another one that it must not know.
 
 ```mermaid
 flowchart TB
@@ -297,9 +300,9 @@ The arrows show who calls whom. There are two doors to the data, the ready-made 
 
 ### 5.3 One application, several copies
 
-The application can run in more than one copy. Everything that must survive is in PostgreSQL: conversations, runs, steps, results and tickets. A question is worked on by the copy that received it. If that copy stops, the question is lost, a cleaning job marks it as failed after five minutes, and the owner can ask again.
+The application can run in more than one copy. Everything that must survive is in PostgreSQL: conversations, runs, steps, results and tickets. A question is worked on by the copy that received it. If that copy stops, the question is lost, a cleaning job marks it as failed one minute after its time limit, and the owner can ask again.
 
-Progress events and the stop button work from any copy. The events endpoint reads the rows of `run` and `run_step`, once a second while a question is running. The stop button changes the state of the run in the database, and the working copy looks at it before each step. With a single copy both can go directly through memory.
+Progress events and the stop button work from any copy. The events endpoint reads the rows of `run` and `run_step`, about three times a second while a question is running. The stop button changes the state of the run in the database, and the working copy looks at it before each call of the model. If the run works in the same copy, its thread is also interrupted at once.
 
 Splitting the system into services would add network calls and deployments, but no benefit at this size. The packages above are the lines along which it could be split later.
 
@@ -420,7 +423,7 @@ The guide has two parts:
 | Fixed | Which tool first, how results work, the five views, definitions, how to work, how to answer | about 5,000 characters |
 | This business | Name, branches, unit of amounts, permissions, current time, dates table, start of the data | about 1,000 characters |
 
-[Appendix A](#appendix-a-the-guide-for-the-model) contains the complete text that was used in the trial. The fixed part has four variants, because SQL can be on or off, and a user may see costs or not. Within one variant it is the same for every business.
+[Appendix A](#appendix-a-the-guide-for-the-model) contains the complete text that was used in the trial. The fixed part has four variants, because SQL can be on or off, and a user may see costs or not. Within one variant it is the same for every business. The text lies in two files, [`guide.md`](../src/main/resources/guide/guide.md) for every kind of business and [`data_guide.md`](../src/main/resources/restaurant/data_guide.md) for restaurants. A line that belongs to some variants only begins with a condition such as `[sql]` or `[no costs]`.
 
 **The dates table** is the most useful part for daily questions. Java calculates it for every question, in the time zone of the business. Businesses with different calendars get different tables:
 
@@ -437,7 +440,7 @@ So "how much did we sell this month?" on the same day means 21 complete days for
 
 **The default period.** If the question names no period, the guide says: use the last 30 days and say so. Without this rule, the same question ("what are our average daily sales?") was answered once for 30 days and once for three months.
 
-**Changing the guide** is like changing code. It has a version, the version is stored with every run, and a change goes live only after the test questions ([section 19](#19-testing)) have passed. One added sentence can make a real difference; [6.5](#65-the-plan) shows an example.
+**Changing the guide** is like changing code. Its version is a hash of the text, the version is stored with every run, and a change goes live only after the test questions ([section 19](#19-testing)) have passed. One added sentence can make a real difference; [6.5](#65-the-plan) shows an example.
 
 ### 6.5 The plan
 
@@ -500,29 +503,32 @@ Two changes could justify helpers later: questions that need more than about 20 
 
 ### 6.7 The code around the loop
 
-The sketches in this document show the structure. Only the two of the lock have been compiled and run, against a real PostgreSQL ([9.3](#93-what-happens-with-every-query)).
+The code in this document is shortened. It shows the structure and leaves out logging, special cases and imports.
 
 ```java
 @Service
-class ReportAgent {
+public class ReportAgent {
 
-    private final ChatClient chatClient;
-    private final ToolSet toolSet;
+    /** Works on one question. Runs on a virtual thread. */
+    public Result answer(Run run, List<Exchange> history) {
+        Attempt first = attempt(run, messages(run, history));       // guide, business part, last 6 pairs, question
+        if (run.ownerQuestion() != null) return clarification(run);
+        if (first.problem() == null)     return textAnswer(run, first.text());
+        return secondChance(run, first);                            // one more try; after that only the tables
+    }
 
-    /** Works on one question. Runs on a virtual thread and returns the model's text with its placeholders. */
-    String answer(List<Message> messages, Run run) {
+    private Attempt attempt(Run run, List<Message> messages) {
         ChatResponse response = chatClient.prompt()
-                .messages(messages)                         // guide, business part, last 6 pairs, question
-                .tools(toolSet.toolsFor(run.scope()))       // without get_profit if costs are not allowed
-                .toolContext(Map.of("run", run))            // reaches the tools, never the model
-                .advisors(new BudgetAdvisor(run))
+                .messages(messages)
+                .toolCallbacks(toolSet.toolsFor(run.scope(), run.sqlOn()))      // without get_profit if costs are not allowed
+                .toolContext(run.asToolContext())                               // reaches the tools, never the model
+                .advisors(new BudgetAdvisor(run, modelHealth))
                 .call()
                 .chatResponse();
-        if (response.hasFinishReasonCategory(FinishReasonCategory.TRUNCATED)         // cut at the length limit
-                || response.hasFinishReasonCategory(FinishReasonCategory.FILTERED)) {   // refused
-            throw new UnusableText();
-        }
-        return response.getResult().getOutput().getText();
+        if (response.hasFinishReasonCategory(FinishReasonCategory.FILTERED))  return refused();
+        if (response.hasFinishReasonCategory(FinishReasonCategory.TRUNCATED)) return tooLong();
+        AssistantMessage message = response.getResult().getOutput();
+        return new Attempt(message, message.getText(), problemOf(NumberCheck.unknownNumbers(message.getText(), run.evidence())));
     }
 }
 ```
@@ -536,22 +542,34 @@ The budget is checked before each model call. The advisor sits inside the loop, 
 ```java
 final class BudgetAdvisor implements CallAdvisor {
 
-    private final Run run;
-    BudgetAdvisor(Run run) { this.run = run; }
-
     @Override public ChatClientResponse adviseCall(ChatClientRequest request, CallAdvisorChain chain) {
-        run.budget().checkHardLimit();                      // throws RunStopped: cancelled, or a hard limit is reached
-        ChatClientResponse response = chain.nextCall(request);
+        run.checkBeforeModelCall();                         // throws RunStopped: cancelled, or a hard limit is reached
+        run.budget().countModelCall();
+        ChatClientResponse response = modelHealth.watch(() -> chain.nextCall(request));       // the circuit breaker, 13.5
         run.budget().add(response.chatResponse().getMetadata().getUsage());
         return response;
     }
 
     @Override public int getOrder() { return ToolCallingAdvisor.DEFAULT_ORDER + 100; }
-    @Override public String getName() { return "budget"; }
 }
 ```
 
 A model call can also hang. So a timer covers the time between two checks: after 180 seconds it interrupts the virtual thread of the run, even in the middle of a call. Before the run writes its last state, it clears the interrupt mark of the thread. Otherwise this last database call would be interrupted as well.
+
+**A tool is a record and a method.** The record is the input. Its fields and their descriptions become the schema that the model sees, with names such as `group_by`. A class that offers tools implements `AgentTools`, and the application finds it by itself:
+
+```java
+@Component
+class LookupTool implements AgentTools {
+
+    record Lookup(@ToolParam(description = "One short sentence for the owner ...") String purpose,
+                  @ToolParam(description = "One name, one term or one day, such as 15 Azar or 1405-09-15") String text) implements ToolInput {}
+
+    @Override public List<ToolCallback> tools() {
+        return List.of(factory.tool("lookup", "Exact names of products, categories, ...", Lookup.class, this::lookup));
+    }
+}
+```
 
 Every tool goes through one gate. So the limits, the log, the progress line and the storing of results are written only once:
 
@@ -559,22 +577,21 @@ Every tool goes through one gate. So the limits, the log, the progress line and 
 @Component
 class ToolGate {
 
-    /** Runs one tool. It never throws: the model gets a result or an error that it can understand. */
-    ToolResult run(ToolContext context, String tool, String purpose, Object input, Supplier<ToolOutput> work) {
-        Run run = Run.from(context);
+    /** Runs one tool. It never throws because of a tool: the model gets a result or an error that it can understand. */
+    <I extends ToolInput> String call(Run run, String tool, boolean readsData, String arguments, Class<I> type, ToolWork<I> work) {
         run.budget().countToolCall();
-        if (READS_DATA.contains(tool) && run.budget().isNearlyUsed()) {    // charts and calculations still work
-            return ToolResult.error("BUDGET_USED", "Write the answer now with the results you have. Say what is open.");
+        if (readsData && run.budget().isNearlyUsed()) {             // charts and calculations still work
+            return error("BUDGET_USED", "Write the answer now with the results you have. Say what is open.");
         }
-        RunStep step = run.newStep(tool, purpose, input);           // only an object, nothing is written yet
+        I input = read(arguments, type);                            // a misspelt filter is an error, it is never ignored
+        int step = begin(run, tool, input.purpose());               // a row in run_step, and so an event for the page
         try {
-            step.begin();                                           // a row in run_step and an event for the page
-            return step.finish(results.keep(run, work.get()));      // a query result gets its id (r1, r2, ...) and its short view
+            return succeed(run, step, work.run(input, run));        // a query result gets its id (r1, r2, ...) and its short view
         } catch (ReportException e) {                               // expected: wrong input, not allowed, timeout
-            return step.fail(e.code(), e.messageForModel());        // fail() itself never throws
-        } catch (RuntimeException e) {                              // a bug: details only in our log
-            log.error("tool {} failed in run {}", tool, run.id(), e);
-            return step.fail("INTERNAL", "This step failed. Try another way or say that this part is not available.");
+            return fail(run, step, e.error().name(), e.getMessage());
+        } catch (RuntimeException e) {                              // a bug: the details stay in our log
+            log.error("The tool {} failed in run {}", tool, run.id(), e);
+            return fail(run, step, "INTERNAL", "This step failed. Try another way or say that this part is not available.");
         }
     }
 }
@@ -594,6 +611,7 @@ spring:
     tools:
       resolution.fallback.enabled: true    # only together with our resolver for unknown tools, see section 6.7
     anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}       # without a key everything works except the questions that need a model
       timeout: 60s
       max-retries: 2
       chat:
@@ -601,14 +619,20 @@ spring:
         max-tokens: 8000
 reporter:
   sql:
-    enabled: true            # the switch for free questions, see section 8.5
-  default-period-days: 30
-  budget:                    # for one question, see section 13.1
-    seconds: 180
+    enabled: true              # the switch for free questions, see section 8.5
+  agent:
+    default-period-days: 30
+    history-length: 6          # earlier questions and answers of the conversation, see section 6.9
+    answer-version: 1          # must grow when a report calculates something in another way, see section 14.2
+  model:
+    effort: medium             # how much the model thinks
+    price: {input: 2, cache-read: 0.10, cache-write: 2.50, output: 10}     # dollars per million tokens
+  budget:                      # for one question, see section 13.1
+    time: 180s
     model-calls: 20
     tool-calls: 40
     output-tokens: 16000
-    query-seconds: 30
+    query-time: 30s
 ```
 
 Prompt caching is set in code ([14.3](#143-prompt-caching) explains why it matters):
@@ -668,7 +692,7 @@ When an owner asks "how much did we sell last month?", the model calls the tool 
 
 The first five also accept a second period, `compare_from` and `compare_to`. The result then has a `previous_` column and change columns. Comparisons are the most common kind of question, and the model must not calculate them itself.
 
-**Limits.** `list_orders` covers at most 92 days per call, the others at most 800 days. `get_profit` needs the permission to see costs. Without it the model does not even get this tool.
+**Limits.** `list_orders` covers at most 92 days per call, the others at most 800 days. A report with groups returns at most 1,000 of them. `get_profit` needs the permission to see costs. Without it the model does not even get this tool.
 
 **Definitions** are fixed in the views and reports:
 
@@ -682,24 +706,30 @@ The first five also accept a second period, `compare_from` and `compare_to`. The
 ### 7.3 The code
 
 ```java
-/** What a caller may ask for. The same record serves the REST endpoint and the tool. */
-public record SalesQuery(LocalDate from, LocalDate to, LocalDate compareFrom, LocalDate compareTo,
-                         SalesGroup groupBy, String branch, Channel channel, String employee,
-                         String orderBy, SortDirection direction, Integer limit) {}
+/** What a caller may ask of the five reports with figures. The same record serves the REST endpoint and the tool. */
+public record FiguresQuery(LocalDate from, LocalDate to, LocalDate compareFrom, LocalDate compareTo, String groupBy,
+                           String branch, String channel, String employee, String product, String category,
+                           String orderBy, String direction, Integer limit) {}
 
 @Service
 public class GetSalesUseCase {
 
-    private static final int MAX_DAYS = 800;
+    private static final GroupedReport REPORT = GroupedReport.of("orders", MAX_DAYS,
+            List.of(total("sales", "sum(net)", AMOUNT),
+                    total("orders", "count(net)", NUMBER),
+                    ratio("average_order_value", "round(avg(net), 2)", AMOUNT),
+                    total("discount", "sum(discount)", AMOUNT)),
+            "orders",                                                               // says how many orders the figures stand on
+            List.of(DAY, WEEK, MONTH, WEEKDAY, HOUR, BY_BRANCH, BY_CHANNEL, BY_EMPLOYEE),
+            List.of(BRANCH, CHANNEL, EMPLOYEE));                                    // the filters
 
-    public QueryResult execute(SalesQuery query, AccessScope scope) {
-        Periods periods = Periods.checked(query, MAX_DAYS);         // INVALID_INPUT, RANGE_TOO_LONG
-        names.requireKnown(scope, "branch", query.branch());        // UNKNOWN_NAME with similar names
-        names.requireKnown(scope, "employee", query.employee());
-        return queryRunner.run(scope, SalesSql.of(query, periods), Label.CERTIFIED);     // behind the lock, section 9
+    public QueryResult execute(FiguresQuery query, AccessScope scope) {
+        return runner.run(REPORT, query.toRequest(REPORT, null), scope);            // checks, then behind the lock, section 9
     }
 }
 ```
+
+The class says what the report *is*. `GroupedReportRunner` does for all five reports what is the same: it checks the period (`INVALID_INPUT`, `RANGE_TOO_LONG`) and the names (`UNKNOWN_NAME` with similar names), builds the SQL, compares two periods and writes the notes.
 
 ```java
 @RestController
@@ -707,7 +737,7 @@ public class GetSalesUseCase {
 class ReportController {
 
     @GetMapping("/sales")
-    QueryResult sales(@Valid SalesQuery query) {
+    QueryResult sales(FiguresQuery query) {
         return getSales.execute(query, currentUser.scope());        // from the login token, never from a parameter of the request
     }
 }
@@ -715,30 +745,28 @@ class ReportController {
 
 ```java
 @Component
-class ReportTools {
+class RestaurantReportTools implements AgentTools {
 
-    @Tool(name = "get_sales", description = "Certified. Sales, closed orders, average order value and discount of a period.")
-    ToolResult getSales(
-            @ToolParam(description = "One short sentence for the owner: what this step looks at") String purpose,
-            @ToolParam(description = "First day, included") String from,
-            @ToolParam(description = "Last day, included") String to,
-            @ToolParam(required = false, description = "day, week, month, weekday, hour, branch, channel, employee") String group_by,
-            /* ... the other optional parameters ... */
-            ToolContext context) {
-        SalesInput input = new SalesInput(from, to, group_by /* ... */);
-        return gate.run(context, "get_sales", purpose, input,
-                () -> getSales.execute(input.toQuery(), Run.from(context).scope()));
+    record Sales(@ToolParam(description = "One short sentence for the owner ...") String purpose,
+                 @ToolParam(description = "First day, such as 2026-12-01") String from,
+                 @ToolParam(description = "Last day, included") String to,
+                 @ToolParam(required = false, description = "One of day, week, month, ...") String groupBy
+                 /* ... the other optional parameters ... */) implements PeriodInput {
+
+        FiguresQuery toQuery() { /* reads the dates in both calendars */ }
     }
+
+    // get_sales: getSales.execute(input.toQuery(), run.scope())
 }
 ```
 
-The parameters of the tool are written with an underscore, because the model sees exactly these names. The dates arrive as text on purpose: the tool can then accept both calendars and explain a wrong date in a useful message. `SalesSql` builds the query from fixed pieces. A column for grouping or sorting comes from an enum, never from the text of the model. Every value is a bound parameter.
+The dates of the tool arrive as text on purpose: the tool can then accept both calendars and explain a wrong date in a useful message. The SQL is built from fixed pieces. A column for grouping or sorting comes from the lists of the report, never from the text of the model. Every value is a bound parameter.
 
 ### 7.4 When to build a new report
 
 A new report is built when many people need it, not when one question cannot be answered. The tickets of [section 12](#12-when-a-question-cannot-simply-be-answered) count which gaps really occur.
 
-The steps are always the same: the use case with its limits, the REST endpoint, the tool, one line in the guide, and test questions. No other part changes.
+The steps are always the same: the use case with its limits, the REST endpoint, the tool and test questions. No other part changes.
 
 A good report for people is also a good tool for a model:
 
@@ -977,46 +1005,38 @@ Each part of the card has its own place in the database:
 The Java side:
 
 ```java
-/** The only class that opens connections for reports. Ready-made reports and run_sql both use it. */
-@Component
-class LockedDatabase {
+/** The only way to business data. Ready-made reports and run_sql both use it. */
+public class LockedDatabase {
 
-    <T> T read(AccessScope scope, ConnectionWork<T> work) throws SQLException {
-        DataSource pool = scope.seesCosts() ? aiPool : aiBasicPool;
-        String card = cards.issue(scope);                   // numbers and a date only; without a card it throws
-        try (Connection c = pool.getConnection()) {
-            c.setAutoCommit(false);
-            c.setReadOnly(true);
-            try (Statement s = c.createStatement()) {
-                s.execute("SET LOCAL app.card = '" + card + "'");
+    /** Runs a query of our own code. */
+    public QueryRows query(AccessScope scope, SqlQuery query) { /* bound parameters, inLockedTransaction */ }
+
+    /** The text of the model is only a parameter here. It is never sent as a statement. */
+    public QueryRows queryOfModel(AccessScope scope, String select) {
+        return inLockedTransaction(scope, connection -> {
+            String cursor = openCursor(connection, select);                     // SELECT open_query(?)
+            try (Statement fetch = connection.createStatement()) {
+                limit(fetch);                                                   // 5 seconds, at most 50,001 rows
+                try (ResultSet rows = fetch.executeQuery("FETCH ALL FROM \"" + cursor + "\"")) {
+                    return read(rows);                                          // the last row only shows that there are more
+                }
             }
+        });
+    }
+
+    private QueryRows inLockedTransaction(AccessScope scope, Work work) {
+        String card = cards.issue(scope);                                       // numbers and a date only; without a card it throws
+        try (Connection connection = (scope.seesCosts() ? withCosts : withoutCosts).getConnection()) {
+            connection.setAutoCommit(false);
+            connection.setReadOnly(true);
             try {
-                return work.run(c);                         // query timeout 5 s, at most 50,001 rows
+                try (Statement statement = connection.createStatement()) {
+                    statement.execute("SET LOCAL app.card = '" + card + "'");
+                }
+                return work.run(connection);
             } finally {
-                if (!c.isClosed()) c.rollback();            // the driver closes a connection when a result is too large (13.4)
+                if (!connection.isClosed()) connection.rollback();              // the driver closes it when a result is too large (13.4)
             }
-        }
-    }
-}
-```
-
-A ready-made report runs its own SQL in `work`. For a text of the model, `work` calls this method:
-
-```java
-/** The text of the model is only a parameter here. It is never sent as a statement. */
-<T> T runModelQuery(Connection c, String sql, RowReader<T> reader) throws SQLException {
-    String cursor;
-    try (PreparedStatement open = c.prepareStatement("SELECT open_query(?)")) {
-        open.setString(1, sql);
-        try (ResultSet r = open.executeQuery()) {
-            r.next();
-            cursor = r.getString(1);
-        }
-    }
-    try (Statement fetch = c.createStatement()) {
-        fetch.setQueryTimeout(5);
-        try (ResultSet rows = fetch.executeQuery("FETCH ALL FROM \"" + cursor + "\"")) {
-            return reader.read(rows);                       // at most 50,001: the last one only shows that there are more
         }
     }
 }
@@ -1054,7 +1074,7 @@ There are five layers. Each one stops an attack even if the layer before has fai
 | 4. Row-level security with the signed card | Rows of other businesses and branches, and days before the first visible day |
 | 5. Limits | Queries that take too long, use too much space or memory, or return too much |
 
-The scripts of Appendix B were attacked on PostgreSQL 17.10, with the mock data of two businesses (34,358 orders). Layer 1 was left out on purpose, so the database had to hold alone. The attacks are a program, [`lab/LockTest.java`](lab/LockTest.java); in step 1 of the [order of work](#21-order-of-work) it becomes an automatic test. All of its 128 checks passed, and **no attack reached a row of another business**:
+The scripts of Appendix B were attacked on PostgreSQL 17.10, with the mock data of two businesses (34,358 orders). Layer 1 was left out on purpose, so the database had to hold alone. The attacks were first a program, [`lab/LockTest.java`](lab/LockTest.java). All of its 128 checks passed, and **no attack reached a row of another business**. Today the attacks are a part of the automatic tests (`AccessLockIT`) and run on PostgreSQL 17.12, with the same results:
 
 | Attack | Result |
 |---|---|
@@ -1107,8 +1127,6 @@ So the lock costs a few milliseconds, and the orders of other businesses hardly 
 
 **What still has to be tested:**
 
-- the same attacks on PostgreSQL 17.12, the version that will be used; the test ran on 17.10
-- the SQL guard, as soon as it exists; it was not part of this test
 - the lock on a replica, if one is used
 - the memory limit on the server where the system will really run
 
@@ -1227,19 +1245,21 @@ An answer is a list of blocks. This is the interface for both text and pictures:
   "runId": "5b1c...", "kind": "ANSWER", "label": "COMPUTED",
   "blocks": [
     { "type": "text", "markdown": "**The main cause:** from 16 to 20 December, North had no closed order after 18:00." },
-    { "type": "chart", "chartId": "c1", "chart": "bar", "title": "Daily sales of North",
-      "x": { "column": "business_date", "kind": "date" },
-      "y": [{ "column": "sales", "title": "Sales", "unit": "thousand toman" }],
+    { "type": "chart", "chartId": "c1", "chart": "bar", "title": "Daily sales of North", "unit": "thousand toman",
+      "x": { "name": "business_date", "title": "Day", "kind": "DATE" },
+      "y": [{ "name": "sales", "title": "Sales", "kind": "AMOUNT" }],
       "data": [["2026-12-07", 46516], ["2026-12-08", 41652], ["2026-12-09", 52983]] },
-    { "type": "table", "resultId": "r3", "title": "Change per branch and channel", "rows": 6,
-      "excel": "/api/v1/runs/5b1c.../results/r3.xlsx" }
+    { "type": "table", "resultId": "r3", "title": "Change per branch and channel", "rows": 6, "complete": true,
+      "columns": [{ "name": "branch", "title": "Branch", "kind": "TEXT" }, { "name": "sales", "title": "Sales", "kind": "AMOUNT" }] }
   ]
 }
 ```
 
+The kind of a column (`TEXT`, `DATE`, `TIME`, `NUMBER`, `AMOUNT`, `PERCENT`) tells the client how to write its values. The page loads the rows of a table with the endpoints for results ([20.1](#201-endpoints)).
+
 | Block | Made by |
 |---|---|
-| `text` | The model. Plain Markdown; HTML, links and images are removed |
+| `text` | The model. Plain Markdown; HTML, links and images are removed. The page also sets every text as text, never as HTML, and a Content-Security-Policy forbids it to contact another server |
 | `table` | Java, from the stored result. The page loads it in pieces |
 | `chart` | The model chooses the type, the columns and the title. Java adds the data from the stored result, and the page draws it with ECharts |
 
@@ -1389,6 +1409,8 @@ This is the answer to "unlimited requests":
 | Running questions per application copy | 20 | HTTP 503 with the time to wait |
 | Calls of the report endpoints per user | 60 per minute | HTTP 429 |
 
+The two rates per minute are counted in the memory of each copy. With several copies a user therefore gets a little more. A shared counter, for example in Redis, can replace this when it matters. All other limits are counted in PostgreSQL and hold for all copies together.
+
 The numbers per business are counted while the business is locked for a moment (`pg_advisory_xact_lock`). So two questions at the same time cannot both take the last free place. In a test with 20 questions at the same moment, exactly 2 were started. Without this short lock all 20 were.
 
 A repeated click does not start a second question: the page sends an `Idempotency-Key`, and the same key always returns the same run.
@@ -1408,7 +1430,7 @@ An example calculation with 1,000 businesses and 10 questions per business and d
 
 By this calculation the database is not the problem, and two copies of the application are enough. The model is the expensive part.
 
-One figure needs care. The 20 ms were measured for one business with 29,581 orders ([9.5](#95-what-if-somebody-tries-to-get-around-it)). They stayed about the same when the tables grew from 34,358 to 1,069,693 orders, because the indexes lead directly to the days of one business. With 1,000 businesses and 800 days there would be about 80 million orders. The load test in step 7 of the [order of work](#21-order-of-work) must show how it is then.
+One figure needs care. The 20 ms were measured for one business with 29,581 orders ([9.5](#95-what-if-somebody-tries-to-get-around-it)). They stayed about the same when the tables grew from 34,358 to 1,069,693 orders, because the indexes lead directly to the days of one business. With 1,000 businesses and 800 days there would be about 80 million orders. The load test in step 7 of the [order of work](#21-order-of-work) must show how it is then. It has not been made yet.
 
 The 0.05 dollars are an estimate from 18 questions with prompt caching: between 0.015 for a simple question and 0.11 for a "why" question. The real price must be measured in the first weeks.
 
@@ -1430,7 +1452,7 @@ What lowers the cost, in this order: quick questions without a model ([14.1](#14
 | Failure | What happens |
 |---|---|
 | The model answers slowly | 60 seconds per call, then two more tries |
-| The provider is down | A circuit breaker stops new questions for a short time with a clear message. Quick questions and reports work without a model |
+| The provider is down | When half of the last ten calls have failed, a circuit breaker refuses new questions for 30 seconds with a clear message. Quick questions and reports work without a model |
 | The database is down | Nothing works without it. Every request gets HTTP 503. If only the replica is down, the tools return `TEMPORARILY_UNAVAILABLE`, and the assistant says so |
 | One query is too slow or needs too much memory | Only this query ends. The model tries a smaller one |
 | An application copy stops | Its running questions are marked as failed. The owner can ask again |
@@ -1449,12 +1471,15 @@ Many owners ask the same few questions every morning. And some answers do not ch
 
 ### 14.1 Quick questions without a model
 
-The page shows buttons such as "Sales yesterday" and "Best products this month". A table connects each button with a ready-made report:
+The page shows nine buttons. The table `quick_question` connects each one with a ready-made report, in every language that the page supports. Three of them:
 
 | Button | Other wordings | Report | Arguments |
 |---|---|---|---|
 | Sales yesterday | "how much did we sell yesterday", "yesterday's revenue" | `get_sales` | yesterday, compared with the same weekday one week before |
-| Best products this month | "best sellers this month" | `get_product_sales` | this month, top 10 |
+| Sales last month | "what was our revenue last month" | `get_sales` | last month, compared with the month before |
+| Best products, last 30 days | "best sellers" | `get_product_sales` | last 30 days, top 10 |
+
+The others are: sales today so far, sales last week, sales per day as a chart, margin per product, sales per branch, and cancelled orders. A user who may not see costs does not get the button for the margin.
 
 If somebody types one of these wordings, the same thing happens. Java calculates the dates, runs the use case and fills a prepared sentence:
 
@@ -1470,7 +1495,7 @@ Example: on 3 December the owner asks "What was our revenue last month?" The ass
 
 Three conditions must hold:
 
-**1. The same question by somebody with the same rights.** The key is a hash of: business with its settings (calendar, language, unit), visible branches, permissions, cleaned text of the question, version of the guide, and model. A manager of Central therefore never gets an answer that was made for the owner.
+**1. The same question by somebody with the same rights.** The key is a hash of: business with its settings (calendar, language, unit), visible branches, permissions, cleaned text of the question, version of the guide, model, and the setting `answer-version`. This last number is raised by hand when a report begins to calculate something in another way. A manager of Central therefore never gets an answer that was made for the owner.
 
 **2. The same period.** With every answer Java stores the periods of its reports, and the rows of the dates table that had exactly these days. Here it is one row: "last month" = 1 to 30 November.
 
@@ -1495,7 +1520,11 @@ Two details matter here:
 
 On PostgreSQL this query took about 20 ms for Restaurant Two. A correction in November changed the result, a correction in December did not.
 
-Two more rules keep this safe: only answers with the label *certified* are used again, and only for the first question of a conversation. Later questions such as "and in North?" depend on what was said before.
+More rules keep this safe:
+
+- Only answers with the label *certified* are used again, and only for the first question of a conversation. Later questions such as "and in North?" depend on what was said before.
+- Only the answer of an undisturbed run is used again. If a query ran out of time or the budget was used up, the next owner gets a new try.
+- If somebody rates an answer as bad, it is not used again.
 
 An answer is also used again only as long as its stored results exist, at most 30 days. The new question gets a run of its own, and Java copies the results into it. So the tables and the Excel file also work for a second user with the same rights.
 
@@ -1572,7 +1601,7 @@ What remains is a wrong or incomplete text for the own user. The tests contain s
 - Only a paid contract that excludes training with our data. Depending on the model and the contract, the provider keeps requests for up to 30 days. This is an open point ([section 24](#24-open-decisions)).
 - The terms of use tell the owners about it. Comparable products do the same: the assistant of the restaurant system Toast sends data to a model of another company and says so openly ([source](https://support.toasttab.com/en/article/Toast-IQ-Overview)).
 - Employee names could be replaced by codes before they are sent and put back by Java afterwards. This is an open decision ([section 24](#24-open-decisions)).
-- Stored results are deleted after 30 days, and questions and answers after 12 months. Technical logs contain ids, times and counts, but no questions and no figures.
+- Stored results are deleted after 30 days, and questions and answers 12 months after their conversation was last used. Technical logs contain ids, times and counts, but no questions and no figures.
 - Our own staff may read questions and answers to check their quality ([19.4](#194-in-operation)). This needs a special role, every look is logged, and the terms of use say so.
 
 **Secrets.** The key of the provider and the database passwords come from the environment, not from the code. The secret for the access card exists only inside the database.
@@ -1644,7 +1673,7 @@ The database is filled with mock data for five owners. Each one tests something 
 | 2 | Restaurant Two, Tehran, branches Central and North | Gregorian calendar, week from Monday. Also has a manager who may only see Central and no costs |
 | 3 | Night Grill, open until 02:00 | Orders after midnight belong to the evening before |
 | 4 | Green Bowl, salads, mostly delivery | Other share of the channels, one very strong product |
-| 5 | Two Ovens, Berlin, a café and a bakery with restaurant | Euro, other time zone, two kinds of business under one owner |
+| 5 | Two Ovens, Berlin, a café and a bakery | Euro, other time zone, two kinds of business under one owner |
 
 The data covers 12 months with about 200,000 orders. A program in Java generates it from a fixed random seed, so it is the same every time.
 
@@ -1656,7 +1685,7 @@ Some events are planted on purpose. So we know the right answer to a "why" quest
 | Caesar salad not available from 17 to 20 December | the second cause |
 | Cold drinks 20% cheaper from 1 to 7 December | more pieces, higher discount |
 | Delivery grows slowly from 20% to 35% of the orders | the trend |
-| One employee (Reza) has many cancelled orders since 1 November | 10.4% against 1.5 to 2.5% |
+| One employee (Reza) has many cancelled orders since 1 November | about 10% against about 2% |
 | Latte costs 180 instead of 150 since 1 November | fewer pieces, more margin |
 | Mushroom soup has not been sold since 10 November, but is still on the menu | a forgotten product |
 | 60% of the burger orders get French fries added | the pair burger and fries |
@@ -1664,9 +1693,9 @@ Some events are planted on purpose. So we know the right answer to a "why" quest
 
 The generator runs only in the development profile. It writes with the database user of the ERP (`erp_app`), because the lock would stop the other users. It uses `INSERT` with many rows at a time, not `COPY` ([9.3](#93-what-happens-with-every-query)).
 
-**A fixed "now".** In the development profile the clock of the application stands at 09:30 on 22 December 2026 (a `Clock` bean), and the data counts as complete until 09:28. So "yesterday" means the same day in every test. On 22 December nothing has been sold yet. This is why "this month so far" and "1 to 21 December" give the same figures in the examples.
+**A fixed "now".** In the development profile the clock of the application stands at 09:30 on 22 December 2026 (a `Clock` bean), and the data counts as complete until 09:28. So "yesterday" means the same day in every test. Restaurant Two opens at 10:00, so on 22 December it has sold nothing yet. This is why "this month so far" and "1 to 21 December" give the same figures in the examples.
 
-**The figures in this document** come from the data of the lab ([`lab/mock_data.py`](lab/mock_data.py)): owners 1 and 2, from 1 July to 22 December 2026, 34,358 orders, with all events above except the second Sara. The generator in Java will plant the same events, but its figures will differ.
+**The figures in this document** come from the data of the lab ([`lab/mock_data.py`](lab/mock_data.py)): owners 1 and 2, from 1 July to 22 December 2026, 34,358 orders, with all events above except the second Sara. The generator in Java plants the same events, but its figures differ.
 
 ---
 
@@ -1684,19 +1713,23 @@ The core does not contain the word "restaurant". Everything special is in one pa
 | Conversations, events, API, web page | Guide text: views and definitions |
 | Limits, stored answers | Quick questions |
 | Tickets | Topics for missing data, kinds of names for `lookup` |
-| Test runner | Mock data and test questions |
+| A scripted model for tests | Mock data |
 
 ```java
 public interface BusinessPack {
-    String guideText(boolean sql, boolean costs);   // the views, the definitions, what is not in the data
-    Map<String, String> terms();                    // for lookup: "gross margin" and its definition
-    List<String> nameKinds();                       // for lookup: product, category, branch, employee
-    Set<String> viewsForSql();                      // what run_sql may read
-    Map<String, Permission> guardedColumns();       // cost and unit_cost need SEES_COSTS
-    List<Object> reportTools();                     // objects with @Tool methods
-    Map<String, String> missingDataTopics();        // topic and responsible team
+    String role();                                            // the first sentence of the guide
+    List<String> reportNames(boolean costs);                  // the ready-made reports that this user may use
+    String dataGuide();                                       // the views, the definitions, what is not in the data
+    Map<String, String> terms();                              // for lookup: "gross margin" and its definition
+    List<String> nameKinds();                                 // for lookup: product, category, branch, employee
+    Map<String, String> missingDataTopics();                  // topic and responsible team
+    String reportTeam();                                      // the team that builds new reports
+    String columnTitle(String column, Locale locale);         // "Average order" for average_order_value
+    Map<String, String> valueTitles(Locale locale);           // "Dine in" for DINE_IN
 }
 ```
+
+The reports come as classes that implement `AgentTools` ([6.7](#67-the-code-around-the-loop)), and the views as a `ViewCatalog`: their columns, and which of them only a user with the right to see costs may read.
 
 ### 17.2 Example: a dental clinic
 
@@ -1720,21 +1753,22 @@ A new café needs no code at all, only data: calendar, first day of the week, cu
 |---|---|---|
 | Language | Java 21 | Virtual threads: a question mostly waits for the model, and waiting costs almost nothing |
 | Framework | Spring Boot 4.2 | Given by the task |
-| Model access | Spring AI 2.1 | Runs the tool loop, turns Java methods into tools, passes hidden context to them, supports caching and metrics. The provider can be changed |
+| Model access | Spring AI 2.1 | Runs the tool loop, passes hidden context to the tools, supports caching and metrics. The provider can be changed |
 | Model | Claude Sonnet 5.6 | Used in all trials. The tests decide about alternatives |
 | Login | Spring Security | Checks the login token (JWT) that the ERP issues |
 | Database | PostgreSQL 17, version 17.12 or later | Row-level security is the core of the lock. JSON columns for the steps. pgvector if search by meaning is needed |
-| Database access | Plain JDBC for reports, Spring Data JDBC for the own tables | Reports are SQL. An object mapper would only be in the way |
+| Database access | Plain JDBC, with the `JdbcClient` of Spring for the own tables | Reports are SQL. An object mapper would only be in the way |
 | Changes to the database | Flyway | The scripts of Appendix B are its first versions |
 | SQL parser | JSqlParser 5.4 | The guard needs the structure of a query, not its text |
 | Calendars | ICU4J | Persian and other calendars |
-| Limits | Bucket4j | Rates per user and business |
-| Failure of the provider | Resilience4j | Circuit breaker and limits for parallel calls |
-| Shared memory of several copies | Redis, only when there are several copies | For rates that all copies must share. One copy uses Caffeine |
+| Limits | Bucket4j | Rates per user |
+| Failure of the provider | Resilience4j | Circuit breaker |
+| Shared memory of several copies | None yet; Redis when it is needed | Only the rates per minute would use it ([13.2](#132-limits-for-users-and-businesses)) |
 | Excel | Apache POI, streaming | Large lists without much memory |
-| Charts | ECharts in the page | The server sends only data |
+| Web page | Plain HTML, CSS and JavaScript modules, without a build step | It is small, and the ERP may bring its own page later |
+| Charts | ECharts, delivered by the application itself | The server sends only data, and the page loads nothing from other servers |
 | Metrics | Micrometer | Spring AI already measures calls, tokens and tools |
-| Tests | JUnit 5, Testcontainers | The lock must be tested on a real PostgreSQL |
+| Tests | JUnit, Testcontainers, ArchUnit | The lock must be tested on a real PostgreSQL. ArchUnit guards the borders between the packages |
 
 For development, PostgreSQL runs in a container (Docker Compose, with the memory limit of [13.4](#134-how-the-database-is-protected)), and the application starts with the profile `dev`. This profile fills the database with mock data and switches the development login on.
 
@@ -1750,13 +1784,13 @@ For development, PostgreSQL runs in a container (Docker Compose, with the memory
 |---|---|---|
 | Reports | Each report against a separately written SQL query on the raw tables | no |
 | Calendar | Every order finds its day in `calendar_day`. Without its day the views would silently leave the order out | no |
-| Lock | All attacks of [9.5](#95-what-if-somebody-tries-to-get-around-it), for every view and every kind of user, on a real PostgreSQL. [`lab/LockTest.java`](lab/LockTest.java) is the beginning of this test | no |
+| Lock | All attacks of [9.5](#95-what-if-somebody-tries-to-get-around-it), for every view and every kind of user, on a real PostgreSQL | no |
 | Guard | The recorded queries ([8.4](#84-the-guard)), and a list of attacks | no |
 | Number check | Texts with right, rounded, cut and invented numbers, in both kinds of digits. The part of numbers that pass by chance ([10.3](#103-the-number-check)) must not grow | no |
 | Loop | A scripted model that always plays the same steps: errors, an unknown tool, a text that was cut, budget used, cancelled, `ask_owner` together with another tool | no |
 | Answers | About 50 real questions, three times each | yes |
 
-All levels except the last run with every change and cost nothing. The last one runs before a new guide, a new model or a new report goes live.
+All levels except the last exist and run with `./mvnw verify`: 440 tests, which need no key and cost nothing. The last one is not built yet. It is the next step as soon as there is a key for the model. It then runs before a new guide, a new model or a new report goes live.
 
 ### 19.2 The test questions
 
@@ -1815,9 +1849,10 @@ The code that judges an answer is simple: it knows the right figures from the ra
 | `POST /api/v1/runs/{runId}/feedback` | Rating and comment |
 | `GET /api/v1/conversations`, `GET /api/v1/conversations/{id}` | Earlier conversations |
 | `GET /api/v1/quick-questions` | The buttons |
+| `GET /api/v1/me` | What the page needs about the user: name of the business, language, calendar, unit of amounts, titles for coded values |
 | `GET /api/v1/reports/sales`, `/products`, `/margins`, `/cancellations`, `/payments`, `/orders` | The ready-made reports without a model |
 | `GET /api/v1/admin/gaps`, `PATCH /api/v1/admin/gaps/{id}` | Tickets, for the product team |
-| `GET /api/v1/admin/runs`, `GET /api/v1/admin/runs/{runId}` | Badly rated and random answers with their steps, for checking the quality |
+| `GET /api/v1/admin/runs`, `GET /api/v1/admin/runs/{runId}` | Badly rated and random answers, and one of them with its steps, for checking the quality |
 
 Every request carries the login token (a JWT) that the ERP issues at login. In the development profile, `POST /api/v1/dev/token` gives a token for one of the mock users instead, so that the system can be tried without the ERP.
 
@@ -1852,7 +1887,7 @@ event: step
 data: {"step":1,"purpose":"Last week compared with the week before","status":"running"}
 
 event: step
-data: {"step":1,"status":"done","rows":1}
+data: {"step":1,"purpose":"Last week compared with the week before","status":"done","rows":1}
 
 event: answer
 data: {"runId":"5b1c...","kind":"ANSWER","label":"COMPUTED","blocks":[ ... ]}
@@ -1869,13 +1904,13 @@ data: {"runId":"5b1c...","kind":"CLARIFICATION","question":"Which Sara do you me
 | Event | Meaning |
 |---|---|
 | `plan` | The plan is new or has changed |
-| `step` | A tool call begins or ends, with its `purpose` |
+| `step` | A tool call begins or ends, with its `purpose`. The status is `running`, `done` or `error` |
 | `answer` | The finished answer |
 | `clarification` | A question to the owner, with options |
-| `failed` | The run ended without an answer. The reason is `LIMIT_REACHED`, `MODEL_UNAVAILABLE` or `INTERRUPTED`. If a limit was reached, the result tables found so far are listed as well |
+| `failed` | The run ended without an answer. The reason is `LIMIT_REACHED`, `MODEL_UNAVAILABLE`, `INTERRUPTED` or `INTERNAL`, with a message in the language of the business. If a limit was reached, the result tables found so far are listed as well |
 | `cancelled` | The owner has stopped the run |
 
-The text is not shown while it is being written, because the number check needs the whole text first. The progress lines fill the time: the owner sees what the assistant is looking at. If the connection breaks, the page asks for the state of the run and continues.
+The text is not shown while it is being written, because the number check needs the whole text first. The progress lines fill the time: the owner sees what the assistant is looking at. If the connection breaks, the page opens the stream again. The server reads the events from the database, so it can always send all of them from the beginning.
 
 ### 20.3 The states of a run
 
@@ -1899,16 +1934,20 @@ A run leaves the state `RUNNING` only once. Every change has the form `UPDATE ru
 Errors follow the standard RFC 9457:
 
 ```json
-{ "type": "https://errors.example.com/daily-limit", "title": "Daily limit reached", "status": 429,
-  "detail": "Your business has used its 200 questions for today. Quick questions still work.",
+{ "title": "Daily limit", "status": 429, "code": "DAILY_LIMIT",
+  "detail": "Your business has used its questions for today. The quick questions and the ready-made reports still work.",
   "retryAt": "2026-12-23T00:00:00+03:30" }
 ```
+
+A program reads `code`, a person reads `detail`, which is written in the language of the business. The codes of the limits are `ALREADY_RUNNING`, `TOO_FAST`, `BUSINESS_BUSY`, `DAILY_LIMIT`, `SYSTEM_BUSY` and `MODEL_DOWN`. If waiting helps, `retryAt` and the header `Retry-After` say how long. An error of a ready-made report has the codes of [6.3](#63-what-a-tool-returns), such as `RANGE_TOO_LONG`.
 
 ---
 
 ## 21. Order of work
 
 Each step ends with something that can be shown and tested. The lock comes first, because everything else stands on it.
+
+**State:** the steps 1 to 6 are built, and everything in them that needs no model is tested. Still open are the checks with the real model in the steps 3 and 5, and the whole of step 7.
 
 | Step | What is built | Finished when |
 |---|---|---|
@@ -1952,7 +1991,7 @@ There is also a clear opposite opinion. Microsoft's team for Azure SQL advises a
 
 ## 23. What has been tried
 
-The design was tried in a lab before any application code was written, on 22 and 23 December 2026. All answers came from Claude Sonnet 5.6. The folder [`lab`](lab/) contains the mock data generator, the recorded queries, the program with the attacks on the lock, and the 26 answers of the final trial with all their steps (in Persian).
+There were two rounds: a lab before any application code was written, and then the application itself. The lab was on 22 and 23 December 2026. All answers came from Claude Sonnet 5.6. The folder [`lab`](lab/) contains the mock data generator, the recorded queries, the program with the attacks on the lock, and the 26 answers of the final trial with all their steps (in Persian).
 
 | What | How | Result |
 |---|---|---|
@@ -1976,15 +2015,24 @@ The rounds before that compared the possible designs. They used 56 questions: 18
 - The cost estimate of [13.3](#133-expected-load) comes from our 18 questions.
 - The model wrote 360 queries in these rounds. 23 of them had an error, which the model corrected. Some checks were made before the last round, so they used fewer queries, for example 187 in [8.1](#81-why-ready-made-reports-are-not-enough).
 
+**What was tried with the application**
+
+| What | How | Result |
+|---|---|---|
+| The database scripts, the lock, the reports, the guard, the number check, the loop, the limits, the stored answers | 440 automatic tests on PostgreSQL 17.12. A scripted model plays the part of the real one | All pass |
+| The SQL guard | The 332 recorded queries of the lab and a list of attacks | 330 accepted, the 2 with a second statement refused, all attacks refused |
+| The mock data | The generator in Java, five businesses, 12 months, 202,791 orders | The totals of the views equal the totals of the tables |
+| The page | In a browser, in Persian and English, light and dark, on a large screen and a phone | Quick questions, progress, tables, charts, options, stopping and the message without a key work |
+| The way to the provider | A small local program that answers like the interface of the provider. It wrote down every request | The guide, the 13 tools, the marks for caching and the thinking blocks of earlier steps are sent as intended |
+
 **What this does not show:**
 
-- The application does not exist yet, and nothing has run in Spring AI. The model worked with the same guide and the same tool texts, but through a test program.
-- The SQL guard was a simplified version, not the parser of [8.4](#84-the-guard).
-- The lock was tested on PostgreSQL 17.10, not on 17.12, and not on a replica.
-- The data is mock data with planted events, from two of the five owners. Real data is messier, and real owners ask differently.
-- The answers were judged with known figures and events, not by owners.
-- Tickets, Excel, stored answers, quick questions, limits and behaviour under load are design only. In the trial `report_missing_data` only returned a number.
-- `ask_owner` was available in all runs, but the model never needed it.
+- The application has not yet talked to the real model. The model worked with the same guide and the same tools in the lab, but through a test program. So the quality of the answers in the application, the real cost and the real time are not measured yet.
+- The questions of [19.2](#192-the-test-questions) exist as a plan only.
+- There was no test under load, with two copies, or with a replica.
+- The data is mock data with planted events. Real data is messier, and real owners ask differently.
+- The answers of the lab were judged with known figures and events, not by owners.
+- `ask_owner` was available in all runs of the lab, but the model never needed it.
 
 ---
 
@@ -1994,18 +2042,18 @@ The rounds before that compared the possible designs. They used 56 questions: 18
 |---|---|---|
 | Which provider and contract? How long may the provider keep requests? | A paid contract without training. Ask for the shortest storage time | Company, legal |
 | May names of employees go to the provider? | Yes with a clear note in the terms of use. If not: codes instead of names | Company, legal |
-| Do the four definitions of [7.2](#72-the-six-reports) match what owners expect? For example, is "sales" after discounts and without tax? | Confirm them before step 2. A wrong definition makes every answer wrong | Product team |
+| Do the four definitions of [7.2](#72-the-six-reports) match what owners expect? For example, is "sales" after discounts and without tax? | Confirm them before the first real customer. A wrong definition makes every answer wrong | Product team |
 | Is the switch for SQL on from the first day? | On for test customers, and per business afterwards | Product team |
 | Is "last 30 days" the right period if none is named? | Yes, until real questions show something else | Product team |
 | How many questions per day are included, and at what price? | Begin with 200 per day and measure | Company |
-| Where does the page live? | A simple page in this project. The API allows a later move into the ERP | Development |
+| Where does the page live? | For now a simple page in this project. The API allows a later move into the ERP | Development |
 | Do we need the replica at the start? | Not for the first version: one database, with the second address already in the configuration. If the database is a cloud service without a memory limit per process ([13.4](#134-how-the-database-is-protected)), yes, before free questions are switched on | Development |
 
 ---
 
 ## Appendix A: The guide for the model
 
-This is the text that was used in the last runs of the trial. The guide is in English. The model answers in the language of the question.
+This is the text that was used in the last runs of the trial, and the application sends the same text. The guide is in English. The model answers in the language of the question.
 
 ### A.1 Fixed part
 
@@ -2076,7 +2124,7 @@ Java writes this part for every question. This is the one for Restaurant Two; th
 
 ~~~markdown
 ## This business
-Restaurant Two (رستوران دو). Branches that this user may see: مرکزی, شمال. Amounts are in thousand toman. This user may see costs and margins.
+رستوران دو. Branches that this user may see: مرکزی, شمال. Amounts are in thousand toman. This user may see costs and margins.
 Now: Tuesday 22 December 2026, 09:30, Asia/Tehran. Data until 09:28. Calendar: Gregorian. The week starts on Monday.
 If the question names no period, use the last 30 days and say so.
 
@@ -2093,16 +2141,17 @@ If the question names no period, use the last 30 days and say so.
 | last month | 2026-11-01 | 2026-11-30 |
 | the month before last | 2026-10-01 | 2026-10-31 |
 | this year so far | 2026-01-01 | 2026-12-22 |
+| last 7 days | 2026-12-15 | 2026-12-21 |
 | last 30 days | 2026-11-22 | 2026-12-21 |
 
-The data of this business starts on 2026-07-01.
+The data that this user may see starts on 2024-10-13 at the earliest.
 ~~~
 
 For a business with the Persian calendar the part looks like this:
 
 ~~~markdown
 ## This business
-Café One (کافه یک). Branch: اصلی. Amounts are in thousand toman. This user may see costs and margins.
+کافه یک. Branches that this user may see: اصلی. Amounts are in thousand toman. This user may see costs and margins.
 Now: Tuesday 1 Dey 1405 (22 December 2026), 09:30, Asia/Tehran. Data until 09:28. Calendar: Persian. The week starts on Saturday.
 Write dates in the Persian calendar, exactly as results show them in brackets. Never convert a date yourself: use this table or lookup. The tools take both kinds of dates (2026-12-21 or 1405-09-30); SQL takes only the first kind.
 If the question names no period, use the last 30 days and say so.
@@ -2111,23 +2160,24 @@ If the question names no period, use the last 30 days and say so.
 |---|---|---|---|
 | today (not over) | 2026-12-22 | 2026-12-22 | 1 Dey 1405 |
 | yesterday | 2026-12-21 | 2026-12-21 | 30 Azar 1405 |
-| this week so far | 2026-12-19 | 2026-12-22 | from Saturday 28 Azar |
-| last week | 2026-12-12 | 2026-12-18 | 21 to 27 Azar |
-| the week before last | 2026-12-05 | 2026-12-11 | 14 to 20 Azar |
-| this month so far | 2026-12-22 | 2026-12-22 | Dey 1405, only today |
+| this week so far | 2026-12-19 | 2026-12-22 | 28 Azar 1405 to 1 Dey 1405 |
+| last week | 2026-12-12 | 2026-12-18 | 21 Azar 1405 to 27 Azar 1405 |
+| the week before last | 2026-12-05 | 2026-12-11 | 14 Azar 1405 to 20 Azar 1405 |
+| this month so far | 2026-12-22 | 2026-12-22 | 1 Dey 1405 |
 | last month | 2026-11-22 | 2026-12-21 | Azar 1405, month_label 1405-09 |
 | the month before last | 2026-10-23 | 2026-11-21 | Aban 1405, month_label 1405-08 |
-| this year so far | 2026-03-21 | 2026-12-22 | 1405 |
-| last 30 days | 2026-11-22 | 2026-12-21 | 1 to 30 Azar |
+| this year so far | 2026-03-21 | 2026-12-22 | 1 Farvardin 1405 to 1 Dey 1405 |
+| last 7 days | 2026-12-15 | 2026-12-21 | 24 Azar 1405 to 30 Azar 1405 |
+| last 30 days | 2026-11-22 | 2026-12-21 | 1 Azar 1405 to 30 Azar 1405 |
 
-The data of this business starts on 2026-07-01 (10 Tir 1405).
+The data that this user may see starts on 2024-10-13 at the earliest.
 ~~~
 
 ---
 
 ## Appendix B: Database scripts
 
-PostgreSQL 17.12 or later. `00_roles.sql` runs once by an administrator. The others are run by Flyway with the user `reporter_owner`. The server needs the memory limit of [13.4](#134-how-the-database-is-protected).
+PostgreSQL 17.12 or later. `00_roles.sql` runs once by an administrator. The others are run by Flyway with the user `reporter_owner`: V1 to V3 and V5 as shown here, V4 is a migration in Java that fills the table `calendar_day`, and V6 inserts the quick questions. The server needs the memory limit of [13.4](#134-how-the-database-is-protected).
 
 When a backup is restored on a new server, `00_roles.sql` runs first there too. `pg_dump` saves neither the users nor the rights on the database itself.
 
@@ -2589,7 +2639,7 @@ GRANT SELECT (product, category, price, active) ON ai.products TO reporter_ai_ba
 ### B.5 The assistant's own tables
 
 ```sql
--- V4__assistant_tables.sql: what the assistant itself stores
+-- V5__assistant_tables.sql: what the assistant itself stores
 CREATE TABLE conversation (
     id           uuid        DEFAULT gen_random_uuid() PRIMARY KEY,
     tenant_id    bigint      NOT NULL,
@@ -2613,9 +2663,9 @@ CREATE TABLE run (                                          -- one question and 
     label           text        CHECK (label IN ('CERTIFIED', 'COMPUTED')),
     draft           text,                                   -- the model's text with its placeholders
     answer          jsonb,                                  -- the blocks that the user saw
-    answer_key      text,                                   -- same question, same rights (section 14.2); empty if a stored answer was used again
-    periods         jsonb,                                  -- what the reports of a certified answer used, for example
-                                                            -- [{"from": "2026-11-01", "to": "2026-11-30", "rows": ["last month"], "state": "..."}]
+    answer_key      text,                                   -- same question, same rights (section 14.2); empty if the answer must not be used again
+    periods         jsonb,                                  -- the first day of a certified answer and what its reports used, for example {"answeredOn": "2026-12-03",
+                                                            -- "used": [{"from": "2026-11-01", "to": "2026-11-30", "words": ["last month"], "state": "..."}]}
     guide_version   text,                                   -- empty for a quick question
     model           text,                                   -- empty for a quick question
     model_calls     integer     NOT NULL DEFAULT 0,
@@ -2701,7 +2751,7 @@ GRANT SELECT ON quick_question TO reporter_app;
 
 ## Appendix C: Tool reference
 
-These are the descriptions that the model gets. In Spring AI they become the texts of the `@Tool` methods and their parameters.
+These are the descriptions that the model gets. In the code they stand at the records that describe the input of each tool ([6.7](#67-the-code-around-the-loop)).
 
 ~~~text
 Every data tool also takes `purpose`: one short sentence for the owner, in the owner's language, about what this step looks at.
