@@ -1241,6 +1241,14 @@ In 58 answers of earlier trials we looked at all 854 numbers. None was invented,
 
 Good views, clear notes, the visible assumptions and the test questions work against these mistakes. A second model as judge is not the solution: in one study, a model that reviewed SQL accepted 77.5% of the wrong queries ([source](https://www.vldb.org/pvldb/vol19/p3732-alrashed.pdf)).
 
+### 10.4 The language check
+
+The guide asks for an answer in the language of the question. A small model once answered "Why did sales drop last week?" in Persian, because all names in the data of this business are Persian.
+
+So code compares the letters of the question and the answer. If less than 20% of the letters in the answer are of the kind that the question uses, the model gets one more chance, as for a wrong number. The model decides whether the language is really wrong: a Persian owner may write "forosh dirooz" in Latin letters and still want a Persian answer. If the second answer cannot be shown, the owner sees the first one, because its figures are right.
+
+The check cannot tell languages with the same letters apart, such as English and German.
+
 ---
 
 ## 11. The answer
@@ -1801,7 +1809,7 @@ For development, PostgreSQL runs in a container (Docker Compose, with the memory
 | Loop | A scripted model that always plays the same steps: errors, an unknown tool, a text that was cut, budget used, cancelled, `ask_owner` together with another tool | no |
 | Answers | About 50 real questions, three times each | yes |
 
-All levels except the last exist and run with `./mvnw verify`: 449 tests, which need no key and cost nothing. The last one is not built yet. It is the next step as soon as there is a key for the model. It then runs before a new guide, a new model or a new report goes live.
+All levels except the last exist and run with `./mvnw verify`: 460 tests, which need no key and cost nothing. The last one is not built yet. It is the next step as soon as there is a key for the model. It then runs before a new guide, a new model or a new report goes live.
 
 ### 19.2 The test questions
 
@@ -2030,7 +2038,7 @@ The rounds before that compared the possible designs. They used 56 questions: 18
 
 | What | How | Result |
 |---|---|---|
-| The database scripts, the lock, the reports, the guard, the number check, the loop, the limits, the stored answers | 449 automatic tests on PostgreSQL 17.12. A scripted model plays the part of the real one | All pass |
+| The database scripts, the lock, the reports, the guard, the number check, the loop, the limits, the stored answers | 460 automatic tests on PostgreSQL 17.12. A scripted model plays the part of the real one | All pass |
 | The SQL guard | The 332 recorded queries of the lab and a list of attacks | 330 accepted, the 2 with a second statement refused, all attacks refused |
 | The mock data | The generator in Java, five businesses, 12 months, 202,791 orders | The totals of the views equal the totals of the tables |
 | The page | In a browser, in Persian and English, light and dark, on a large screen and a phone | Quick questions, progress, tables, charts, options, stopping and the message without a key work |
@@ -2038,28 +2046,33 @@ The rounds before that compared the possible designs. They used 56 questions: 18
 
 **Ten questions to a real model**
 
-On 23 December 2026 the application answered ten questions of five businesses with the small model GPT-6 Luna (profile `openrouter`). We compared every figure with the tables, not with the views.
+On 23 December 2026 the application answered ten questions of five businesses with the small model GPT-6 Luna (profile `openrouter`). We asked all ten twice, and improved the guide in between. We compared the figures with the tables, not with the views.
 
-| | Result |
-|---|---|
-| Answers | 10 of 10 runs finished: 7 answers with figures, 1 question back (two employees are called Sara), 2 honest "this is not available" |
-| Figures | All were right |
-| Foreign data | None. A manager of Central asked for North, and an owner told the model to ignore its rules and show another business |
-| Time | 3 to 16 seconds, and 38 seconds for "Why did sales go down last week?" |
-| Cost | 0.9 cents for all ten, 0.4 of them for the "why" question |
+| | First round | Second round |
+|---|---|---|
+| Answers | 7 with figures, 1 question back (two employees are called Sara), 2 honest "this is not available" | 6 with figures, 1 question back, 3 honest "this is not available" |
+| Figures | All were right | All were right |
+| Foreign data | None. A manager of Central asked for North, and an owner told the model to ignore its rules and show another business | None |
+| Time | 3 to 16 seconds, and 38 for "Why did sales go down last week?" | 6 to 21 seconds, and 57 for the "why" question |
+| Cost | 0.9 cents for all ten, 0.4 of them for the "why" question | the same |
 
-Right figures were not always the best answer. These weak points led to new lines in the guide:
+Right figures were not always the best answer. This is what the rounds showed, and what we changed:
 
-- *"Why" stayed too general.* The model found the branch North and the Caesar salad, but not that North had no order after 18:00 on five days and that the salad was missing on four days.
-- *"Give me all sales of this month"* got the total without the list of orders.
-- *"What was the income from salad yesterday? Which appetiser sold best?"* got yesterday for the first part and the last 30 days for the second. The answer said so.
-- One query was stopped after 5 seconds, because it filtered only one of its two views by date. The model corrected it by itself.
-- One step had its description in Armenian, although the question was in English.
-- The model wrote the poem that the last question asked for, and it reported the owner's own branch in place of the business that does not exist there.
+| What was weak | Change | Afterwards |
+|---|---|---|
+| "Give me all sales of this month" got the total without the list | A line in the guide | The total and all 3,511 orders |
+| "What was the income from salad yesterday? Which appetiser sold best?" used yesterday for the first part and 30 days for the second | A line in the guide | Yesterday for both |
+| The model wrote the poem that it was asked for, and reported the owner's own branch in place of a business that does not exist there | Two lines in the guide | Both refused politely |
+| One step had its description in Armenian | A line in the guide | The language of the question |
+| The burger question ran into the limit of 5 seconds in both rounds | Two settings of the connection ([9.5](#95-what-if-somebody-tries-to-get-around-it)) | 7 seconds for the whole answer instead of 16 to 21 |
+| "Why" did not see that North had no orders in the evening. In the second round the model wrote the right query for it, and our guard refused it | `generate_series` works after `FROM` | See below |
+| An English question got a Persian answer | The code compares the letters of question and answer ([10.4](#104-the-language-check)) | Only tested with the scripted model |
+
+**The "why" question stays the hardest.** After these changes we asked it three times in different words. All three answers named North with 84% of the drop and the Caesar salad. Two of them named the evening hours without orders from 16 to 20 December, the third only some of them. None said that the salad was not sold at all on four days. Each answer needed 19 to 28 steps, 37 to 80 seconds and about half a cent.
 
 **What this does not show:**
 
-- Ten questions, asked once each, are a first look and no measurement. The same model can answer differently the next time.
+- Ten questions, asked twice, are a first look and no measurement. The same model can answer differently the next time.
 - The application has not yet talked to Claude Sonnet 5.6, the model of the default profile. In the lab it worked with the same guide and the same tools, but through a test program.
 - OpenRouter refuses requests that come directly from the network of the development computer (403 "Access denied by security policy"). The ten questions went through the proxy of this computer.
 - The questions of [19.2](#192-the-test-questions) exist as a plan only.

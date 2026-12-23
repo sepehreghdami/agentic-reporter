@@ -3,6 +3,7 @@ package com.agenticreporter.agent;
 import com.agenticreporter.answer.Answer;
 import com.agenticreporter.answer.AnswerText;
 import com.agenticreporter.answer.Block;
+import com.agenticreporter.answer.LanguageCheck;
 import com.agenticreporter.answer.NumberCheck;
 import com.agenticreporter.conversation.AnswerKind;
 import com.agenticreporter.conversation.Exchange;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The assistant: one model with a guide, a list of tools and a loop around it (DESIGN.md, section 6). Spring AI runs the loop.
@@ -41,6 +43,11 @@ public class ReportAgent {
 
     private static final Logger log = LoggerFactory.getLogger(ReportAgent.class);
     private static final int MOST_TABLES_WITHOUT_TEXT = 10;
+    /** The model decides, because a Persian owner may write "forosh dirooz" and still want a Persian answer. */
+    private static final String OTHER_SCRIPT = """
+            The owner has not seen your answer. It is written in other letters than the question. If it is also in another language, \
+            write the complete answer again in the language of the question, with the same figures and placeholders. Names stay as they are in the data. \
+            Otherwise repeat it unchanged. Do not mention this message.""";
 
     private final ChatClient chatClient;
     private final ToolSet toolSet;
@@ -75,26 +82,30 @@ public class ReportAgent {
         if (run.ownerQuestion() != null) {
             return clarification(run);
         }
-        if (first.problem() == null) {
-            return textAnswer(run, first.text());
+        if (first.problem() != null) {
+            return secondChance(run, first, first.problem()).orElseGet(() -> tablesOnly(run));
         }
-        log.info("The first answer of run {} cannot be shown: {}", run.id(), first.problem());
-        return secondChance(run, first);
+        if (!LanguageCheck.isInTheScriptOf(run.question(), first.text())) {
+            return secondChance(run, first, OTHER_SCRIPT).orElseGet(() -> textAnswer(run, first.text()));      // right figures in the wrong language are still right
+        }
+        return textAnswer(run, first.text());
     }
 
-    private Result secondChance(Run run, Attempt first) {
+    /** @return empty if the second answer cannot be shown either */
+    private Optional<Result> secondChance(Run run, Attempt first, String problem) {
+        log.info("The first answer of run {} cannot be shown: {}", run.id(), problem);
         List<Message> messages = new ArrayList<>(run.messages());               // with all steps and results
         if (first.message() != null) {
             messages.add(first.message());
         }
-        messages.add(new UserMessage(first.problem()));
+        messages.add(new UserMessage(problem));
         try {
             Attempt second = attempt(run, messages);
             if (run.ownerQuestion() != null) {
-                return clarification(run);
+                return Optional.of(clarification(run));
             }
             if (second.problem() == null) {
-                return textAnswer(run, second.text());
+                return Optional.of(textAnswer(run, second.text()));
             }
             log.warn("The second answer of run {} cannot be shown either: {}", run.id(), second.problem());
         } catch (RunStopped e) {
@@ -102,7 +113,7 @@ public class ReportAgent {
                 throw e;
             }
         }
-        return tablesOnly(run);
+        return Optional.empty();
     }
 
     private Attempt attempt(Run run, List<Message> messages) {

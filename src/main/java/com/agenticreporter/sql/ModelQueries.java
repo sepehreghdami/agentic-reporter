@@ -22,6 +22,8 @@ import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Runs the queries of the model: first the guard, then the lock, and at the end notes about typical mistakes. */
 @Service
@@ -35,6 +37,7 @@ public class ModelQueries {
     }
 
     private static final Logger log = LoggerFactory.getLogger(ModelQueries.class);
+    private static final Pattern UNKNOWN_COLUMN = Pattern.compile("column \"?(\\w+)\"? does not exist");
 
     private final SqlGuard guard;
     private final LockedDatabase database;
@@ -63,13 +66,20 @@ public class ModelQueries {
             throw switch (e.reason()) {
                 case TIMEOUT -> new ReportException(ReportError.TIMEOUT, "The query took too long. Filter every view on business_date, or choose a shorter period or fewer groups", e);
                 case TOO_LARGE -> new ReportException(ReportError.SQL_ERROR, "The query or its result is too large. Ask for less", e);
-                case REJECTED -> new ReportException(ReportError.SQL_ERROR, "PostgreSQL says: " + e.getMessage(), e);
+                case REJECTED -> new ReportException(ReportError.SQL_ERROR, "PostgreSQL says: " + e.getMessage() + hint(e.getMessage(), query.sql()), e);
                 case UNAVAILABLE -> {
                     log.warn("The database for reports does not answer", e);
                     yield new ReportException(ReportError.TEMPORARILY_UNAVAILABLE, "The database for reports does not answer at the moment", e);
                 }
             };
         }
+    }
+
+    /** PostgreSQL only says that the column does not exist. A small model then repeats the same mistake. */
+    private static String hint(String message, String sql) {
+        Matcher unknown = UNKNOWN_COLUMN.matcher(String.valueOf(message));
+        boolean isOwnName = unknown.find() && Pattern.compile("(?i)\\bAS\\s+\"?" + Pattern.quote(unknown.group(1)) + "\\b").matcher(sql).find();
+        return isOwnName ? ". You gave this name with AS. It cannot be used in WHERE, HAVING or inside a calculation, also not in ORDER BY. Put the query into WITH and use the name outside" : "";
     }
 
     private List<String> notes(CheckedQuery query, AccessScope scope) {

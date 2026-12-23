@@ -123,6 +123,24 @@ class ReportAgentIT {
     }
 
     @Test
+    void asksAgainIfTheAnswerIsInOtherLettersThanTheQuestion() {
+        model.plays(calls("get_sales", SALES_YESTERDAY), says(result -> "فروش دیروز خوب بود."), says(ReportAgentIT::sales));
+        Run run = run(OWNER, "How much did we sell yesterday?");
+
+        assertThat(textOf(agent.answer(run, List.of()).answer())).startsWith("Sales were ");
+        assertThat(run.budget().modelCalls()).isEqualTo(3);
+    }
+
+    @Test
+    void showsAnAnswerInOtherLettersIfTheSecondOneIsWorse() {
+        model.plays(calls("get_sales", SALES_YESTERDAY), says(result -> "فروش دیروز خوب بود."), says("Sales were 987,654 thousand toman."));
+
+        Answer answer = agent.answer(run(OWNER, "How much did we sell yesterday?"), List.of()).answer();
+
+        assertThat(textOf(answer)).isEqualTo("فروش دیروز خوب بود.");
+    }
+
+    @Test
     void givesTheModelTheGuideTheBusinessAndTheConversation() {
         model.plays(says("Hello."));
         agent.answer(run(OWNER, "And in North?"), List.of(new Exchange("How much did we sell yesterday?", "110,822 thousand toman.")));
@@ -171,6 +189,7 @@ class ReportAgentIT {
             "list_orders | {\"purpose\": \"x\", \"from\": \"2025-12-21\", \"to\": \"2026-12-21\"} | RANGE_TOO_LONG | at most 92 days",
             "run_sql | {\"purpose\": \"x\", \"sql\": \"DELETE FROM orders\"} | SQL_NOT_ALLOWED | Only SELECT",
             "run_sql | {\"purpose\": \"x\", \"sql\": \"SELECT colour FROM orders\"} | SQL_ERROR | colour",
+            "run_sql | {\"purpose\": \"x\", \"sql\": \"SELECT branch, sum(net) AS total FROM orders GROUP BY branch ORDER BY total - 1\"} | SQL_ERROR | You gave this name with AS",
             "calculate | {\"purpose\": \"x\", \"expression\": \"sum(r7.sales)\"} | INVALID_INPUT | There is no result r7",
             "update_plan | {\"steps\": []} | INVALID_INPUT | A plan has",
             "report_missing_data | {\"topic\": \"love\", \"detail\": \"x\"} | INVALID_INPUT | topic is one of stock",
