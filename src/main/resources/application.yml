@@ -10,6 +10,14 @@ spring:
   flyway:                                       # the owner of all tables; no other part of the application uses this user
     user: reporter_owner
     password: ${DB_OWNER_PASSWORD}
+  mvc:
+    format:
+      date: iso                                 # 2026-12-21
+    problemdetails:
+      enabled: true                             # errors as in RFC 9457
+  threads:
+    virtual:
+      enabled: true
 
 reporter:
   reports-database:                             # business data, read only, behind the access lock

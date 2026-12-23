@@ -9,11 +9,12 @@ spring:
 reporter:
   clock:
     fixed-at: 2026-12-22T09:30:00+03:30          # "now" for the whole application, so that "yesterday" is always the same day
+    data-until: 2026-12-22T09:28:00+03:30
   dev-login:
     key: for-development-only-this-key-is-public   # production uses spring.security.oauth2.resourceserver.jwt.issuer-uri instead
   mock-data:
     from: 2025-12-22
-    until: 2026-12-22T09:28:00+03:30
+    until: ${reporter.clock.data-until}
     url: ${spring.datasource.url}
     username: erp_app
     password: reporter-dev

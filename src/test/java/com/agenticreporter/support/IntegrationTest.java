@@ -3,6 +3,7 @@ package com.agenticreporter.support;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
@@ -20,7 +21,7 @@ import java.lang.annotation.Target;
         "spring.main.banner-mode=off",
         "reporter.mock-data.from=2026-10-01"})          // a shorter time than in development, but with all planted events
 @ActiveProfiles("dev")
-@AutoConfigureMockMvc
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @Import(IntegrationTest.DatabaseSettings.class)
 public @interface IntegrationTest {
 
