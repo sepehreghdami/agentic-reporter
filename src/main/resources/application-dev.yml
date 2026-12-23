@@ -5,3 +5,10 @@ spring:
     password: reporter-dev
   flyway:
     password: reporter-dev
+
+reporter:
+  reports-database:
+    with-costs:
+      password: reporter-dev
+    without-costs:
+      password: reporter-dev

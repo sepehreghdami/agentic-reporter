@@ -15,7 +15,7 @@ import java.lang.annotation.Target;
 /** The whole application with the settings for development, on the database of {@link TestDatabase}. */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest
+@SpringBootTest(properties = "spring.main.banner-mode=off")
 @ActiveProfiles("dev")
 @Import(IntegrationTest.DatabaseSettings.class)
 public @interface IntegrationTest {
