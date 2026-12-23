@@ -605,6 +605,8 @@ class ToolGate {
 
 The provider and the model are configuration. The first choice is Claude Sonnet 5.6 (`claude-sonnet-5-6`), because all trials used it. Claude Opus 5.6 is stronger and costs twice as much. The test questions decide whether a different model is worth it.
 
+The profile `openrouter` reaches the model through [OpenRouter](https://openrouter.ai/docs/guides/community/anthropic-agent-sdk), which offers the same interface as Anthropic. Only settings change: the address, the key, the name of the model and its price. This profile uses the small model Claude Haiku 5.5, which costs a twentieth. OpenRouter can send each request to a different company that runs the model. The cache and the thinking blocks of earlier steps are only valid at one of them, so a fixed `x-session-id` asks OpenRouter to stay with one.
+
 ```yaml
 spring:
   ai:
@@ -1593,6 +1595,8 @@ What remains is a wrong or incomplete text for the own user. The tests contain s
 ### 15.4 Privacy
 
 **What goes to the model provider:** the question, the last six questions and answers, the guide, and for each result the first 20 rows. These rows contain figures and the names of products, branches and employees.
+
+With the profile `openrouter` the same data also passes through OpenRouter, a second company. The rules below then apply to both.
 
 **What never goes there:** the customer records with names and phone numbers (no view shows them), ids of businesses, data of other businesses, login data. Free texts are different: a question or the reason of a refund can contain a name that somebody typed there.
 

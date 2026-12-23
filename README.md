@@ -39,7 +39,12 @@ You need Java 21 and Docker. On Windows, write `.\mvnw` instead of `./mvnw`.
    docker compose up -d
    ```
 
-2. For questions that need the model, put a key of the Claude API into the environment variable `ANTHROPIC_API_KEY`. Without a key everything else works: the reports, the quick questions, the web page.
+2. For questions that need the model, put a key into an environment variable. Without a key everything else works: the reports, the quick questions, the web page.
+
+   | Key of | Variable | Profiles in step 3 | Model |
+   |---|---|---|---|
+   | Anthropic | `ANTHROPIC_API_KEY` | `dev` | Claude Sonnet 5.6 |
+   | OpenRouter | `OPENROUTER_API_KEY` | `dev,openrouter` | Claude Haiku 5.5, about twenty times cheaper |
 
 3. Start the application. The first start creates the tables and fills them with one year of mock data for five businesses.
 
@@ -49,7 +54,7 @@ You need Java 21 and Docker. On Windows, write `.\mvnw` instead of `./mvnw`.
 
 4. Open <http://localhost:8080> and choose a user at the top of the page.
 
-In development the clock stands still at 22 December 2026, 9:30, so that "yesterday" always means the same day. The settings are in [application.yml](src/main/resources/application.yml) and [application-dev.yml](src/main/resources/application-dev.yml).
+In development the clock stands still at 22 December 2026, 9:30, so that "yesterday" always means the same day. The settings are in [application.yml](src/main/resources/application.yml), [application-dev.yml](src/main/resources/application-dev.yml) and [application-openrouter.yml](src/main/resources/application-openrouter.yml).
 
 ### The mock businesses
 
@@ -86,10 +91,13 @@ GET  /api/v1/admin/gaps | runs              for our own people: missing features
 | `agent` | the loop, the tools, the guide for the model, the budget of a question |
 | `answer` | reading the model's answer, checking its numbers, building blocks |
 | `questions` | asking, running, stored answers, quick questions, events |
+| `conversation` | the tables of conversations, runs and steps |
 | `limits` | who may ask how much |
 | `reports`, `results` | running a report, storing and exporting rows |
 | `sql` | the guard for queries of the model |
-| `identity` | login, the user, the access card |
+| `data` | the lock on the data: access cards and the only way to business data |
+| `identity` | login, the user and what this user may see |
+| `calendar` | Gregorian and Persian calendar |
 | `gaps`, `admin` | tickets for missing features, the review by our own people |
 | `pack.restaurant` | everything that knows about restaurants: reports, views, terms, mock data |
 

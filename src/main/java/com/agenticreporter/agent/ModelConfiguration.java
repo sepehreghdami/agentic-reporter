@@ -22,7 +22,7 @@ class ModelConfiguration {
     ChatClient reportChatClient(ChatClient.Builder builder, ChatModel model, ModelProperties properties, @Value("${spring.ai.anthropic.api-key:}") String apiKey) {
         if (model.getOptions() instanceof AnthropicChatOptions options) {
             if (apiKey.isBlank()) {
-                log.warn("There is no ANTHROPIC_API_KEY. Questions that need the model will fail. The reports and the quick questions work without it");
+                log.warn("There is no key for the model. Questions that need it will fail. The reports and the quick questions work without it");
             }
             builder.defaultOptions(options.mutate()
                     .effort(OutputConfig.Effort.of(properties.effort()))

@@ -1,0 +1,18 @@
+# The model through OpenRouter instead of directly from Anthropic. Use it together with another profile, such as dev,openrouter
+spring:
+  ai:
+    anthropic:
+      base-url: https://openrouter.ai/api        # speaks the Messages API of Anthropic; the client adds /v1/messages
+      api-key: ${OPENROUTER_API_KEY:${ANTHROPIC_API_KEY:}}
+      custom-headers:
+        x-session-id: reports                    # keeps all requests at one provider: only there the cache and the thinking blocks are valid
+      chat:
+        model: anthropic/claude-haiku-5.5
+
+reporter:
+  model:
+    price:                                       # dollars per million tokens, for prompts up to 100,000 tokens
+      input: 0.10
+      cache-read: 0.01
+      cache-write: 0.125
+      output: 0.50
