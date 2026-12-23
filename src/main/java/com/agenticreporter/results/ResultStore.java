@@ -14,6 +14,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -87,9 +88,16 @@ public class ResultStore {
 
     private List<List<Object>> decompress(byte[] data) {
         try (GZIPInputStream zip = new GZIPInputStream(new ByteArrayInputStream(data))) {
-            return rowReader.readValue(zip);
+            List<List<Object>> rows = rowReader.readValue(zip);
+            rows.forEach(row -> row.replaceAll(ResultStore::asInAResult));
+            return rows;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** JSON has several kinds of numbers. A result has only one. */
+    private static Object asInAResult(Object value) {
+        return value instanceof Number number && !(value instanceof BigDecimal) ? new BigDecimal(number.toString()) : value;
     }
 }

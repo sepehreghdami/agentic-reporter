@@ -18,6 +18,24 @@ spring:
   threads:
     virtual:
       enabled: true
+  messages:
+    basename: messages
+    encoding: UTF-8
+    fallback-to-system-locale: false
+  ai:
+    tools:
+      resolution:
+        fallback:
+          enabled: true                         # only together with UnknownToolResolver, which knows no real tool
+      limits:
+        on-limit-exceeded: return_error_response
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}            # without a key everything works except the questions that need a model
+      timeout: 60s
+      max-retries: 2
+      chat:
+        model: claude-sonnet-5-6
+        max-tokens: 8000
 
 reporter:
   reports-database:                             # business data, read only, behind the access lock
@@ -28,3 +46,23 @@ reporter:
     without-costs:
       username: reporter_ai_basic
       password: ${DB_AI_BASIC_PASSWORD}
+  sql:
+    enabled: true                               # the switch for queries that the model writes
+  agent:
+    default-period-days: 30
+    history-length: 6
+  model:
+    effort: medium
+    price:                                      # dollars per million tokens, for the model above
+      input: 2
+      cache-read: 0.10
+      cache-write: 2.50
+      output: 10
+  budget:                                       # for one question
+    time: 180s
+    model-calls: 20
+    tool-calls: 40
+    output-tokens: 16000
+    query-time: 30s
+  results:
+    keep: 30d

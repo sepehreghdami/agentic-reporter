@@ -9,13 +9,9 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /** All numbers that the model may write in its answer: the cells that it has seen, and a few other known numbers. */
 public final class Evidence {
-
-    /** In a query of the model only the name of a column can tell that it holds percentages. */
-    private static final Pattern PERCENT_NAME = Pattern.compile("pct|perc|rate|share|ratio|margin_p|change_p|درصد|سهم", Pattern.CASE_INSENSITIVE);
 
     record Cell(BigDecimal value, ColumnKind kind) {
     }
@@ -27,10 +23,6 @@ public final class Evidence {
 
     public Evidence(String amountUnit) {
         this.unit = AmountUnit.of(amountUnit);
-    }
-
-    public static boolean isPercentName(String column) {
-        return PERCENT_NAME.matcher(column).find();
     }
 
     /** The rows of a result that the model has seen, and the number of all its rows. */
@@ -48,7 +40,7 @@ public final class Evidence {
     private void add(BigDecimal number, ResultColumn column) {
         BigDecimal value = number.abs();
         figures.add(new Cell(value, column.kind()));
-        if (column.kind() == ColumnKind.PERCENT || isPercentName(column.name())) {
+        if (column.kind() == ColumnKind.PERCENT || ColumnKind.isNameOfPercentage(column.name())) {
             percentages.add(value);
         }
         if (value.compareTo(BigDecimal.ONE) <= 0 && value.stripTrailingZeros().scale() > 0) {

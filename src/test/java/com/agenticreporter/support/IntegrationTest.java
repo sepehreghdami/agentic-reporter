@@ -19,6 +19,7 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(properties = {
         "spring.main.banner-mode=off",
+        "spring.ai.model.chat=none",                       // no real model: ScriptedModel plays its part
         "reporter.mock-data.from=2026-10-01"})          // a shorter time than in development, but with all planted events
 @ActiveProfiles("dev")
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
@@ -27,6 +28,11 @@ public @interface IntegrationTest {
 
     @TestConfiguration(proxyBeanMethods = false)
     class DatabaseSettings {
+
+        @Bean
+        ScriptedModel scriptedModel() {
+            return new ScriptedModel();
+        }
 
         @Bean
         DynamicPropertyRegistrar databaseUrl() {
