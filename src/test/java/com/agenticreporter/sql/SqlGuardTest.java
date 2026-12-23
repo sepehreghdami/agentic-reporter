@@ -58,7 +58,8 @@ class SqlGuardTest {
             "SELECT sum(net) FROM orders ORDER BY pg_sleep(1)", "SELECT * FROM pg_ls_dir('.')", "SELECT pg_catalog.pg_sleep(1)", "SELECT pg_catalog.count(*) FROM orders", "SELECT dblink('x', 'y')",
             "SELECT CASE WHEN true THEN pg_sleep(1) END", "SELECT sum(net) OVER (ORDER BY pg_sleep(1)) FROM orders", "SELECT count(*) FILTER (WHERE pg_sleep(1) IS NULL) FROM orders",
             "SELECT ARRAY[pg_sleep(1)]", "SELECT coalesce(NULL, pg_sleep(1))", "SELECT 1 FROM orders LIMIT (SELECT pg_sleep(1))", "SELECT current_user", "SELECT session_user", "SELECT o.ctid FROM orders o", "SELECT 'pg_authid'::regclass",
-            "SELECT 1 FROM orders JOIN LATERAL pg_sleep(1) ON true", "SELECT string_agg(branch, ',' ORDER BY pg_sleep(1)) FROM orders",
+            "SELECT 1 FROM orders JOIN LATERAL pg_sleep(1) ON true", "SELECT * FROM pg_sleep(1) AS s", "SELECT * FROM orders, dblink('x', 'y') d",
+            "SELECT * FROM generate_series(1, pg_sleep(1)) AS g", "SELECT * FROM ROWS FROM (generate_series(1, 2), pg_sleep(1)) AS g", "SELECT string_agg(branch, ',' ORDER BY pg_sleep(1)) FROM orders",
             // tables, locks and loops
             "SELECT * INTO x FROM orders", "SELECT * INTO TEMP orders FROM orders", "SELECT * FROM orders FOR UPDATE", "SELECT * FROM orders FOR SHARE",
             "WITH RECURSIVE r AS (SELECT 1 AS n UNION ALL SELECT n + 1 FROM r) SELECT * FROM r",
@@ -83,6 +84,15 @@ class SqlGuardTest {
     void letsEverybodyReadTheRest() {
         assertThat(guard.check("SELECT count(*), sum(net) FROM order_items", false).sql()).isEqualTo("SELECT count(*), sum(net) FROM order_items");
         assertThat(guard.check("SELECT * FROM orders", false).sql()).isNotBlank();
+    }
+
+    /** A model writes this to find days or hours without any order. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "SELECT d::date AS d FROM generate_series(DATE '2026-12-14', DATE '2026-12-20', INTERVAL '1 day') AS d",
+            "WITH hours AS (SELECT h FROM generate_series(10, 22) AS h) SELECT hours.h, count(o.net) FROM hours LEFT JOIN orders o ON o.hour_of_day = hours.h GROUP BY hours.h"})
+    void acceptsAListOfDaysOrHours(String sql) {
+        assertThat(guard.check(sql, true).sql()).contains("generate_series");
     }
 
     @Test

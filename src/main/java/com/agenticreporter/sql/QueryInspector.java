@@ -20,6 +20,7 @@ import net.sf.jsqlparser.statement.select.Join;
 import net.sf.jsqlparser.statement.select.PlainSelect;
 import net.sf.jsqlparser.statement.select.Select;
 import net.sf.jsqlparser.statement.select.SelectItem;
+import net.sf.jsqlparser.statement.select.TableFunction;
 import net.sf.jsqlparser.statement.select.WithItem;
 
 import java.lang.reflect.Field;
@@ -154,6 +155,9 @@ final class QueryInspector {
             case Table table -> check(table);
             case Column column -> check(column);
             case AllTableColumns all -> checkPrefix(all.getTable());
+            case TableFunction from when from.getFunction() != null || from.getRowsFromFunctions() != null -> {
+                // FROM generate_series(...): only a cover without a name. The walk goes on to the function inside and checks it
+            }
             case Function function -> check(function);
             case AnalyticExpression function -> checkFunction(function.getName(), function.getExpression());
             case CastExpression cast -> check(cast);
