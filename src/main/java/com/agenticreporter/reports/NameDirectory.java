@@ -16,7 +16,7 @@ public class NameDirectory {
      */
     public record Entry(String kind, String name, String alias) {
 
-        boolean isCalled(String word) {
+        public boolean isCalled(String word) {
             return NameMatcher.same(name, word) || alias != null && NameMatcher.same(alias, word);
         }
     }
