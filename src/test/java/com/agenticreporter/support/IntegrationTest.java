@@ -1,0 +1,31 @@
+package com.agenticreporter.support;
+
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistrar;
+
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+
+/** The whole application with the settings for development, on the database of {@link TestDatabase}. */
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+@SpringBootTest
+@ActiveProfiles("dev")
+@Import(IntegrationTest.DatabaseSettings.class)
+public @interface IntegrationTest {
+
+    @TestConfiguration(proxyBeanMethods = false)
+    class DatabaseSettings {
+
+        @Bean
+        DynamicPropertyRegistrar databaseUrl() {
+            return registry -> registry.add("spring.datasource.url", TestDatabase::url);
+        }
+    }
+}
