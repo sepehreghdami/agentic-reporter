@@ -1,5 +1,6 @@
 package com.agenticreporter.questions;
 
+import com.agenticreporter.agent.BusinessPack;
 import com.agenticreporter.conversation.RunRecord;
 import com.agenticreporter.conversation.RunSteps;
 import com.agenticreporter.conversation.Runs;
@@ -66,8 +67,9 @@ class RunController {
     private final RunViews views;
     private final RunEvents events;
     private final ResultStore results;
+    private final BusinessPack pack;
 
-    RunController(CurrentUser currentUser, Questions questions, Runs runs, RunSteps steps, RunViews views, RunEvents events, ResultStore results) {
+    RunController(CurrentUser currentUser, Questions questions, Runs runs, RunSteps steps, RunViews views, RunEvents events, ResultStore results, BusinessPack pack) {
         this.currentUser = currentUser;
         this.questions = questions;
         this.runs = runs;
@@ -75,6 +77,7 @@ class RunController {
         this.views = views;
         this.events = events;
         this.results = results;
+        this.pack = pack;
     }
 
     @GetMapping
@@ -123,7 +126,7 @@ class RunController {
         BusinessProfile business = scope.business();
         return ResponseEntity.ok().contentType(EXCEL)
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("report-" + resultId + ".xlsx").build().toString())
-                .body(out -> ExcelFile.write(result, business, out));
+                .body(out -> ExcelFile.write(result, business, pack.valueTitles(business.locale()), out));
     }
 
     @PostMapping("/feedback")

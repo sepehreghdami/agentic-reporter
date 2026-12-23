@@ -23,7 +23,13 @@ record Sentence(Locale locale, BusinessProfile business, MessageSource texts) {
     /** Not the places of tables and charts, which have two brackets. */
     private static final Pattern PLACE = Pattern.compile("(?<!\\{)\\{(\\w+)}(?!})");
     private static final String NOTHING = "–";
+    /** Keeps the sign and the % at their number, also between Persian words. */
+    private static final String LEFT_TO_RIGHT = "\u2066%s\u2069";
     private static final BigDecimal LARGE = BigDecimal.valueOf(100);
+
+    static String unitKey(BusinessProfile business) {
+        return "unit." + business.amountUnit().replace(' ', '_');
+    }
 
     String fill(String sentence, StoredResult result, Period period) {
         return PLACE.matcher(sentence).replaceAll(place -> Matcher.quoteReplacement(value(place, result, period)));
@@ -33,7 +39,7 @@ record Sentence(Locale locale, BusinessProfile business, MessageSource texts) {
         String name = place.group(1);
         return switch (name) {
             case "period" -> period.from().equals(period.to()) ? day(period.from(), "EEEE d MMMM") : day(period.from(), "d MMMM") + " – " + day(period.to(), "d MMMM");
-            case "unit" -> texts.getMessage("unit." + business.amountUnit().replace(' ', '_'), null, business.amountUnit(), locale);
+            case "unit" -> texts.getMessage(unitKey(business), null, business.amountUnit(), locale);
             default -> cell(name, result);
         };
     }
@@ -57,7 +63,8 @@ record Sentence(Locale locale, BusinessProfile business, MessageSource texts) {
         boolean percent = column.kind() == ColumnKind.PERCENT;
         format.setMaximumFractionDigits(!percent && number.abs().compareTo(LARGE) >= 0 ? 0 : 1);
         String sign = column.name().endsWith("_change_pct") && number.signum() > 0 ? "+" : "";
-        return sign + format.format(number) + (percent ? texts.getMessage("percent", null, locale) : "");
+        String text = sign + format.format(number) + (percent ? texts.getMessage("percent", null, locale) : "");
+        return percent || number.signum() < 0 ? LEFT_TO_RIGHT.formatted(text) : text;
     }
 
     private String day(LocalDate day, String pattern) {

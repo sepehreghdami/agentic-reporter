@@ -25,10 +25,10 @@ import static com.agenticreporter.reports.ColumnKind.TEXT;
 public class ListOrdersUseCase {
 
     private static final int MAX_DAYS = 92;
-    private static final List<Column> CLOSED = List.of(new Column("order_id", NUMBER), new Column("business_date", DATE), new Column("hour_of_day", NUMBER),
+    private static final List<Column> CLOSED = List.of(new Column("order_id", TEXT), new Column("business_date", DATE), new Column("hour_of_day", NUMBER),
             new Column("branch", TEXT), new Column("channel", TEXT), new Column("employee", TEXT), new Column("guests", NUMBER),
             new Column("gross", AMOUNT), new Column("discount", AMOUNT), new Column("net", AMOUNT));
-    private static final List<Column> CANCELLED = List.of(new Column("order_id", NUMBER), new Column("business_date", DATE), new Column("hour_of_day", NUMBER),
+    private static final List<Column> CANCELLED = List.of(new Column("order_id", TEXT), new Column("business_date", DATE), new Column("hour_of_day", NUMBER),
             new Column("branch", TEXT), new Column("channel", TEXT), new Column("employee", TEXT), new Column("cancelled_amount", AMOUNT));
 
     private enum Status {CLOSED, CANCELLED}

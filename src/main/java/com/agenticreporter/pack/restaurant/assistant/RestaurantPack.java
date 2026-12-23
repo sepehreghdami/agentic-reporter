@@ -9,12 +9,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /** What the assistant must know about restaurants and cafés. */
 @Component
 class RestaurantPack implements BusinessPack {
 
     private static final List<String> REPORTS = List.of("get_sales", "get_product_sales", "get_profit", "get_cancellations", "get_payments", "list_orders");
+    private static final List<String> VALUES = List.of("DINE_IN", "TAKEAWAY", "DELIVERY", "CLOSED", "CANCELLED", "OPEN", "CASH", "CARD", "ONLINE",
+            "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday");
     private static final String PREVIOUS = "previous_";
     /** Endings of the columns that a comparison adds, and the keys of their titles. */
     private static final Map<String, String> CHANGES = Map.of("_change_pct", "change.percent", "_change_points", "change.points", "_change", "change");
@@ -94,5 +97,10 @@ class RestaurantPack implements BusinessPack {
             }
         }
         return titles.getMessage("column." + column, null, column.replace('_', ' '), locale);
+    }
+
+    @Override
+    public Map<String, String> valueTitles(Locale locale) {
+        return VALUES.stream().collect(Collectors.toMap(value -> value, value -> titles.getMessage("value." + value, null, locale)));
     }
 }

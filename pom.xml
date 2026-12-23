@@ -95,6 +95,18 @@
             <artifactId>resilience4j-circuitbreaker</artifactId>
             <version>2.4.0</version>
         </dependency>
+        <dependency>                                <!-- the charts of the web page; one file with everything in it -->
+            <groupId>org.webjars.npm</groupId>
+            <artifactId>echarts</artifactId>
+            <version>6.1.0</version>
+            <scope>runtime</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
         <dependency>
             <groupId>com.ibm.icu</groupId>
             <artifactId>icu4j</artifactId>

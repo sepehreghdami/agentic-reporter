@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Reporter</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/app/app.css">
+    <script src="/webjars/echarts/6.1.0/dist/echarts.min.js" defer></script>
+    <script src="/app/main.js" type="module"></script>
+</head>
+<body>
+<header class="bar">
+    <strong id="business">Reporter</strong>
+    <button id="new-conversation" class="quiet" hidden></button>
+    <span class="space"></span>
+    <label id="user-choice" hidden><span id="user-label"></span> <select id="user"></select></label>
+</header>
+<div class="columns">
+    <nav id="conversations" aria-labelledby="conversations-title" hidden>
+        <h2 id="conversations-title"></h2>
+        <ul id="conversation-list"></ul>
+    </nav>
+    <main>
+        <div id="messages" aria-live="polite"></div>
+        <div id="quick" class="chips"></div>
+        <form id="composer" hidden>
+            <textarea id="question" rows="1" maxlength="1000" dir="auto"></textarea>
+            <button id="send" type="submit"></button>
+            <button id="stop" type="button" class="quiet" hidden></button>
+        </form>
+    </main>
+</div>
+<noscript>This page needs JavaScript.</noscript>
+</body>
+</html>

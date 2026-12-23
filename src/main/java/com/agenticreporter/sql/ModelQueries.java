@@ -94,6 +94,7 @@ public class ModelQueries {
     private static ColumnKind kindOf(QueryRows rows, int column) {
         Object first = rows.rows().stream().map(row -> row.get(column)).filter(Objects::nonNull).findFirst().orElse(null);
         return switch (first) {
+            case Number ignored when ColumnKind.isNameOfIdentifier(rows.columns().get(column)) -> ColumnKind.TEXT;
             case Number ignored -> ColumnKind.isNameOfPercentage(rows.columns().get(column)) ? ColumnKind.PERCENT : ColumnKind.NUMBER;
             case LocalDate ignored -> ColumnKind.DATE;
             case OffsetDateTime ignored -> ColumnKind.TIME;

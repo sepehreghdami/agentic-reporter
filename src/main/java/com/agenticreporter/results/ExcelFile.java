@@ -27,7 +27,8 @@ public final class ExcelFile {
     private ExcelFile() {
     }
 
-    public static void write(StoredResult result, BusinessProfile business, OutputStream out) throws IOException {
+    /** @param valueTitles what the owner reads instead of values such as DINE_IN */
+    public static void write(StoredResult result, BusinessProfile business, Map<String, String> valueTitles, OutputStream out) throws IOException {
         try (SXSSFWorkbook workbook = new SXSSFWorkbook(ROWS_IN_MEMORY)) {
             SXSSFSheet sheet = workbook.createSheet(result.id());
             sheet.setRightToLeft(!ComponentOrientation.getOrientation(business.locale()).isLeftToRight());
@@ -38,7 +39,7 @@ public final class ExcelFile {
             for (int r = 0; r < result.rows().size(); r++) {
                 Row row = sheet.createRow(r + 1);
                 for (int c = 0; c < result.columns().size(); c++) {
-                    writeCell(row, c, result.rows().get(r).get(c), result.columns().get(c).kind(), styles, business);
+                    writeCell(row, c, result.rows().get(r).get(c), result.columns().get(c).kind(), styles, business, valueTitles);
                 }
             }
             if (!result.columns().isEmpty()) {
@@ -48,7 +49,8 @@ public final class ExcelFile {
         }
     }
 
-    private static void writeCell(Row row, int column, Object value, ColumnKind kind, Map<ColumnKind, CellStyle> styles, BusinessProfile business) {
+    private static void writeCell(Row row, int column, Object value, ColumnKind kind, Map<ColumnKind, CellStyle> styles, BusinessProfile business,
+                                  Map<String, String> valueTitles) {
         if (value == null) {
             return;
         }
@@ -59,7 +61,7 @@ public final class ExcelFile {
                 cell.setCellStyle(styles.get(kind));
             }
         } else {
-            cell.setCellValue(kind == ColumnKind.DATE ? day(value.toString(), business) : value.toString());
+            cell.setCellValue(kind == ColumnKind.DATE ? day(value.toString(), business) : valueTitles.getOrDefault(value.toString(), value.toString()));
         }
     }
 
