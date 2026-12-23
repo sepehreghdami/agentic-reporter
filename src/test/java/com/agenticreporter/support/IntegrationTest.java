@@ -20,6 +20,8 @@ import java.lang.annotation.Target;
 @SpringBootTest(properties = {
         "spring.main.banner-mode=off",
         "spring.ai.model.chat=none",                       // no real model: ScriptedModel plays its part
+        "reporter.limits.questions-per-minute=1000",       // RequestRatesTest checks this limit
+        "reporter.limits.report-calls-per-minute=1000",
         "reporter.mock-data.from=2026-10-01"})          // a shorter time than in development, but with all planted events
 @ActiveProfiles("dev")
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)

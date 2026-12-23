@@ -51,6 +51,7 @@ reporter:
   agent:
     default-period-days: 30
     history-length: 6
+    answer-version: 1                           # must grow when a report calculates something in another way
   model:
     effort: medium
     price:                                      # dollars per million tokens, for the model above
@@ -66,3 +67,10 @@ reporter:
     query-time: 30s
   results:
     keep: 30d
+  limits:
+    questions-per-minute: 10                    # per user
+    report-calls-per-minute: 60                 # per user
+    running-per-business: 2
+    questions-per-day: 200                      # per business
+    dollars-per-day: 10                         # per business
+    running-per-copy: 20
