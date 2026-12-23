@@ -1,5 +1,6 @@
 package com.agenticreporter.agent;
 
+import com.agenticreporter.identity.AccessScope;
 import org.springframework.ai.tool.ToolCallback;
 
 import java.util.List;
@@ -9,8 +10,8 @@ public interface AgentTools {
 
     List<ToolCallback> tools();
 
-    /** Tools that a run may not use are not in its list at all. */
-    default boolean areFor(Run run) {
+    /** Tools that a user may not use are not in the list at all. */
+    default boolean areFor(AccessScope scope, boolean sqlOn) {
         return true;
     }
 }

@@ -10,6 +10,7 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -55,6 +56,11 @@ public record DatesTable(List<Row> rows) {
     /** The words of all rows with exactly these days. */
     public List<String> wordsFor(Period period) {
         return rows.stream().filter(row -> row.period().equals(period)).map(Row::words).toList();
+    }
+
+    /** The days that belong to the words today, for example to "last month". */
+    public Optional<Period> periodFor(String words) {
+        return rows.stream().filter(row -> row.words().equals(words)).map(Row::period).findFirst();
     }
 
     String asMarkdown(CalendarSystem calendar) {

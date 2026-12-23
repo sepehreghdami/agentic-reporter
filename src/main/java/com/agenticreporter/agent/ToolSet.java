@@ -1,5 +1,6 @@
 package com.agenticreporter.agent;
 
+import com.agenticreporter.identity.AccessScope;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Component;
 
@@ -17,8 +18,8 @@ class ToolSet {
     }
 
     /** Always in the same order: the provider charges little for a list of tools that it has just seen. */
-    List<ToolCallback> toolsFor(Run run) {
-        return groups.stream().filter(group -> group.areFor(run)).flatMap(group -> group.tools().stream())
+    List<ToolCallback> toolsFor(AccessScope scope, boolean sqlOn) {
+        return groups.stream().filter(group -> group.areFor(scope, sqlOn)).flatMap(group -> group.tools().stream())
                 .sorted(Comparator.comparing((ToolCallback tool) -> tool.getToolDefinition().name())).toList();
     }
 }

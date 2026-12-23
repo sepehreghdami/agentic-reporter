@@ -1,9 +1,9 @@
 package com.agenticreporter.agent.tools;
 
 import com.agenticreporter.agent.AgentTools;
-import com.agenticreporter.agent.Run;
 import com.agenticreporter.agent.ToolFactory;
 import com.agenticreporter.agent.ToolInput;
+import com.agenticreporter.identity.AccessScope;
 import com.agenticreporter.sql.ViewCatalog;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.annotation.ToolParam;
@@ -34,7 +34,7 @@ class RunSqlTool implements AgentTools {
     }
 
     @Override
-    public boolean areFor(Run run) {
-        return run.sqlOn();
+    public boolean areFor(AccessScope scope, boolean sqlOn) {
+        return sqlOn;
     }
 }

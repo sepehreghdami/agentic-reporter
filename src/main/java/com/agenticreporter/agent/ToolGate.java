@@ -3,6 +3,7 @@ package com.agenticreporter.agent;
 import com.agenticreporter.conversation.RunSteps;
 import com.agenticreporter.reports.ColumnKind;
 import com.agenticreporter.reports.QueryResult;
+import com.agenticreporter.reports.ReportError;
 import com.agenticreporter.reports.ReportException;
 import com.agenticreporter.results.Cells;
 import com.agenticreporter.results.ResultColumn;
@@ -54,6 +55,7 @@ class ToolGate {
     <I extends ToolInput> String call(Run run, String tool, boolean readsData, String arguments, Class<I> type, ToolWork<I> work) {
         run.budget().countToolCall();
         if (readsData && run.budget().isNearlyUsed()) {                                  // charts and calculations still work
+            run.markDisturbed();
             return error("BUDGET_USED", "Write the answer now with the results you have. Say what is open.");
         }
         int step = run.nextStep();
@@ -74,8 +76,12 @@ class ToolGate {
             }
             return succeed(run, step, begin, input.purpose(), output);
         } catch (ReportException e) {                                                   // expected: wrong input, not allowed, timeout
+            if (e.error() == ReportError.TIMEOUT || e.error() == ReportError.TEMPORARILY_UNAVAILABLE) {
+                run.markDisturbed();
+            }
             return fail(run, step, begin, e.error().name(), e.getMessage());
         } catch (RuntimeException e) {                                                  // a bug: the details stay in our log
+            run.markDisturbed();
             log.error("The tool {} failed in run {}", tool, run.id(), e);
             return fail(run, step, begin, "INTERNAL", "This step failed. Try another way or say that this part is not available.");
         }

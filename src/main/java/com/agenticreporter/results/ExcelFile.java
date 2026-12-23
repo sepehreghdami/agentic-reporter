@@ -1,5 +1,8 @@
 package com.agenticreporter.results;
 
+import com.agenticreporter.calendar.BusinessDates;
+import com.agenticreporter.identity.BusinessProfile;
+import com.agenticreporter.reports.ColumnKind;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Font;
@@ -8,9 +11,12 @@ import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.streaming.SXSSFSheet;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 
+import java.awt.ComponentOrientation;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /** Writes a result as an Excel file. The rows go to the disk while it writes, so a long table needs little memory. */
 public final class ExcelFile {
@@ -21,33 +27,18 @@ public final class ExcelFile {
     private ExcelFile() {
     }
 
-    public static void write(StoredResult result, boolean rightToLeft, OutputStream out) throws IOException {
+    public static void write(StoredResult result, BusinessProfile business, OutputStream out) throws IOException {
         try (SXSSFWorkbook workbook = new SXSSFWorkbook(ROWS_IN_MEMORY)) {
             SXSSFSheet sheet = workbook.createSheet(result.id());
-            sheet.setRightToLeft(rightToLeft);
+            sheet.setRightToLeft(!ComponentOrientation.getOrientation(business.locale()).isLeftToRight());
             sheet.setDefaultColumnWidth(COLUMN_WIDTH / 256);
             sheet.createFreezePane(0, 1);
             writeTitles(result.columns(), sheet, bold(workbook));
-            CellStyle amount = style(workbook, "#,##0.##");
-            CellStyle number = style(workbook, "General");
-            CellStyle percent = style(workbook, "0.0\"%\"");                 // 12.3 means 12.3%
+            Map<ColumnKind, CellStyle> styles = Map.of(ColumnKind.AMOUNT, style(workbook, "#,##0.##"), ColumnKind.PERCENT, style(workbook, "0.0\"%\""));      // 12.3 means 12.3%
             for (int r = 0; r < result.rows().size(); r++) {
                 Row row = sheet.createRow(r + 1);
                 for (int c = 0; c < result.columns().size(); c++) {
-                    switch (result.rows().get(r).get(c)) {
-                        case null -> {
-                        }
-                        case Number value -> {
-                            Cell cell = row.createCell(c);
-                            cell.setCellValue(value.doubleValue());
-                            cell.setCellStyle(switch (result.columns().get(c).kind()) {
-                                case AMOUNT -> amount;
-                                case PERCENT -> percent;
-                                default -> number;
-                            });
-                        }
-                        case Object value -> row.createCell(c).setCellValue(value.toString());
-                    }
+                    writeCell(row, c, result.rows().get(r).get(c), result.columns().get(c).kind(), styles, business);
                 }
             }
             if (!result.columns().isEmpty()) {
@@ -55,6 +46,26 @@ public final class ExcelFile {
             }
             workbook.write(out);
         }
+    }
+
+    private static void writeCell(Row row, int column, Object value, ColumnKind kind, Map<ColumnKind, CellStyle> styles, BusinessProfile business) {
+        if (value == null) {
+            return;
+        }
+        Cell cell = row.createCell(column);
+        if (value instanceof Number number) {
+            cell.setCellValue(number.doubleValue());
+            if (styles.containsKey(kind)) {
+                cell.setCellStyle(styles.get(kind));
+            }
+        } else {
+            cell.setCellValue(kind == ColumnKind.DATE ? day(value.toString(), business) : value.toString());
+        }
+    }
+
+    /** A text such as 1405-09-30, because Excel has no date for every calendar. As a text it still sorts correctly. */
+    private static String day(String day, BusinessProfile business) {
+        return BusinessDates.parse(day).map(date -> business.calendar().format(date, "yyyy-MM-dd", Locale.ENGLISH)).orElse(day);
     }
 
     private static void writeTitles(List<ResultColumn> columns, SXSSFSheet sheet, CellStyle style) {

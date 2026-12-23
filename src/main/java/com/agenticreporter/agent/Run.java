@@ -39,6 +39,7 @@ public final class Run {
     private List<Message> messages = List.of();
     private OwnerQuestion ownerQuestion;
     private boolean planned;
+    private boolean disturbed;
     private int steps;
     private int queries;
     private int resultCount;
@@ -107,6 +108,15 @@ public final class Run {
 
     public void markPlanned() {
         planned = true;
+    }
+
+    /** A step failed for a reason that may be gone tomorrow, such as a timeout. */
+    void markDisturbed() {
+        disturbed = true;
+    }
+
+    boolean isDisturbed() {
+        return disturbed;
     }
 
     public void askOwner(OwnerQuestion question) {

@@ -22,9 +22,9 @@ CREATE TABLE run (                                          -- one question and 
     label           text        CHECK (label IN ('CERTIFIED', 'COMPUTED')),
     draft           text,                                   -- the model's text with its placeholders
     answer          jsonb,                                  -- the blocks that the user saw
-    answer_key      text,                                   -- same question, same rights (section 14.2); empty if a stored answer was used again
-    periods         jsonb,                                  -- what the reports of a certified answer used, for example
-                                                            -- [{"from": "2026-11-01", "to": "2026-11-30", "rows": ["last month"], "state": "..."}]
+    answer_key      text,                                   -- same question, same rights (section 14.2); empty if the answer must not be used again
+    periods         jsonb,                                  -- the first day of a certified answer and what its reports used, for example {"answeredOn": "2026-12-03",
+                                                            -- "used": [{"from": "2026-11-01", "to": "2026-11-30", "words": ["last month"], "state": "..."}]}
     guide_version   text,                                   -- empty for a quick question
     model           text,                                   -- empty for a quick question
     model_calls     integer     NOT NULL DEFAULT 0,

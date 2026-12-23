@@ -54,7 +54,7 @@ public final class Budget {
         return usedShare() >= NEARLY;
     }
 
-    boolean isUsed() {
+    public boolean isUsed() {
         return usedShare() >= 1;
     }
 

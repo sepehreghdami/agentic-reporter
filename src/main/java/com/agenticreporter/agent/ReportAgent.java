@@ -28,8 +28,11 @@ import java.util.List;
 @Service
 public class ReportAgent {
 
-    /** @param draft the text of the model with its placeholders, or null */
-    public record Result(Answer answer, String draft) {
+    /**
+     * @param draft    the text with its placeholders
+     * @param complete false if the run could not do all that it wanted, so this answer must not be used again
+     */
+    public record Result(Answer answer, String draft, boolean complete) {
     }
 
     /** What came out of the loop. The problem tells the model what to correct; it is null if the text is good. */
@@ -44,14 +47,16 @@ public class ReportAgent {
     private final Guide guide;
     private final Briefing briefing;
     private final AgentProperties properties;
+    private final ModelHealth modelHealth;
     private final MessageSource texts;
 
-    ReportAgent(ChatClient reportChatClient, ToolSet toolSet, Guide guide, Briefing briefing, AgentProperties properties, MessageSource texts) {
+    ReportAgent(ChatClient reportChatClient, ToolSet toolSet, Guide guide, Briefing briefing, AgentProperties properties, ModelHealth modelHealth, MessageSource texts) {
         this.chatClient = reportChatClient;
         this.toolSet = toolSet;
         this.guide = guide;
         this.briefing = briefing;
         this.properties = properties;
+        this.modelHealth = modelHealth;
         this.texts = texts;
     }
 
@@ -103,9 +108,9 @@ public class ReportAgent {
     private Attempt attempt(Run run, List<Message> messages) {
         ChatResponse response = chatClient.prompt()
                 .messages(messages)
-                .toolCallbacks(toolSet.toolsFor(run))
+                .toolCallbacks(toolSet.toolsFor(run.scope(), run.sqlOn()))
                 .toolContext(run.asToolContext())                               // reaches the tools, never the model
-                .advisors(new BudgetAdvisor(run))
+                .advisors(new BudgetAdvisor(run, modelHealth))
                 .call()
                 .chatResponse();
         if (response == null || response.getResult() == null) {
@@ -143,12 +148,12 @@ public class ReportAgent {
 
     private static Result clarification(Run run) {
         OwnerQuestion question = run.ownerQuestion();
-        return new Result(Answer.clarification(run.id(), question.question(), question.options()), question.question() + "\n" + String.join(" / ", question.options()));
+        return new Result(Answer.clarification(run.id(), question.question(), question.options()), question.question() + "\n" + String.join(" / ", question.options()), false);
     }
 
     private static Result textAnswer(Run run, String text) {
         AnswerKind kind = run.results().isEmpty() ? AnswerKind.MESSAGE : AnswerKind.ANSWER;
-        return new Result(Answer.of(run.id(), kind, run.label(), AnswerText.toBlocks(text, run.results(), run.charts())), text);
+        return new Result(Answer.of(run.id(), kind, run.label(), AnswerText.toBlocks(text, run.results(), run.charts())), text, !run.isDisturbed());
     }
 
     /** A wrong number is worse than a dry answer. */
@@ -157,7 +162,7 @@ public class ReportAgent {
         String text = texts.getMessage(tables.isEmpty() ? "answer.none" : "answer.tables-only", null, run.scope().business().locale());
         List<Block> blocks = new ArrayList<>(List.of(new Block.Text(text)));
         blocks.addAll(tables);
-        return new Result(Answer.of(run.id(), tables.isEmpty() ? AnswerKind.MESSAGE : AnswerKind.ANSWER, run.label(), blocks), text);
+        return new Result(Answer.of(run.id(), tables.isEmpty() ? AnswerKind.MESSAGE : AnswerKind.ANSWER, run.label(), blocks), text, false);
     }
 
     /** The tables that a run has found. If a run stops at a limit, the owner gets at least these. */

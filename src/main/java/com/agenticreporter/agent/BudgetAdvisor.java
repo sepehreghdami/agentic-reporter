@@ -14,9 +14,11 @@ final class BudgetAdvisor implements CallAdvisor {
     private static final Logger log = LoggerFactory.getLogger(BudgetAdvisor.class);
 
     private final Run run;
+    private final ModelHealth modelHealth;
 
-    BudgetAdvisor(Run run) {
+    BudgetAdvisor(Run run, ModelHealth modelHealth) {
         this.run = run;
+        this.modelHealth = modelHealth;
     }
 
     @Override
@@ -26,9 +28,13 @@ final class BudgetAdvisor implements CallAdvisor {
         run.budget().countModelCall();
         ChatClientResponse response;
         try {
-            response = chain.nextCall(request);
+            response = modelHealth.watch(() -> chain.nextCall(request));
         } catch (RuntimeException e) {
-            run.checkBeforeModelCall();                                 // the timer may have interrupted this call
+            boolean interrupted = Thread.interrupted();                 // by the timer or by the owner; the next line needs the database
+            run.checkBeforeModelCall();
+            if (interrupted) {
+                throw new RunStopped(RunStopped.Reason.CANCELLED);
+            }
             log.warn("The model did not answer in run {}", run.id(), e);
             throw new ModelUnavailable(e);
         }

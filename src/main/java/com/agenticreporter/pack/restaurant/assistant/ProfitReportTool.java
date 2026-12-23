@@ -1,10 +1,10 @@
 package com.agenticreporter.pack.restaurant.assistant;
 
 import com.agenticreporter.agent.AgentTools;
-import com.agenticreporter.agent.Run;
 import com.agenticreporter.agent.ToolFactory;
 import com.agenticreporter.agent.ToolOutput;
 import com.agenticreporter.agent.UsedPeriod;
+import com.agenticreporter.identity.AccessScope;
 import com.agenticreporter.pack.restaurant.report.FiguresQuery;
 import com.agenticreporter.pack.restaurant.report.GetProfitUseCase;
 import com.agenticreporter.reports.DataState;
@@ -53,7 +53,7 @@ class ProfitReportTool implements AgentTools {
     }
 
     @Override
-    public boolean areFor(Run run) {
-        return run.scope().seesCosts();
+    public boolean areFor(AccessScope scope, boolean sqlOn) {
+        return scope.seesCosts();
     }
 }

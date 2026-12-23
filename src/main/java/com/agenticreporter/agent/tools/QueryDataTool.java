@@ -1,9 +1,9 @@
 package com.agenticreporter.agent.tools;
 
 import com.agenticreporter.agent.AgentTools;
-import com.agenticreporter.agent.Run;
 import com.agenticreporter.agent.ToolFactory;
 import com.agenticreporter.agent.ToolInput;
+import com.agenticreporter.identity.AccessScope;
 import com.agenticreporter.reports.Choice;
 import com.agenticreporter.reports.ReportError;
 import com.agenticreporter.reports.ReportException;
@@ -137,7 +137,7 @@ class QueryDataTool implements AgentTools {
     }
 
     @Override
-    public boolean areFor(Run run) {
-        return !run.sqlOn();
+    public boolean areFor(AccessScope scope, boolean sqlOn) {
+        return !sqlOn;
     }
 }

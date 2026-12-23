@@ -1,8 +1,10 @@
 package com.agenticreporter.conversation;
 
 import com.agenticreporter.identity.AccessScope;
+import com.agenticreporter.identity.BusinessProfile;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -90,9 +92,38 @@ public class Runs {
                 .param("id", conversationId).param("user", scope.userId()).query(Runs::read).list();
     }
 
+    /** A badly rated answer is never used again, no matter which of the runs that showed it was rated. */
+    @Transactional
     public boolean rate(UUID id, AccessScope scope, int rating, String comment) {
-        return database.sql("UPDATE run SET rating = :rating, rating_comment = :comment WHERE id = :id AND user_id = :user AND status = 'DONE'")
+        boolean rated = database.sql("UPDATE run SET rating = :rating, rating_comment = :comment WHERE id = :id AND user_id = :user AND status = 'DONE'")
                 .param("id", id).param("user", scope.userId()).param("rating", rating).param("comment", comment).update() == 1;
+        if (rated && rating < 0) {
+            database.sql("UPDATE run SET answer_key = NULL WHERE answer_key = (SELECT answer_key FROM run WHERE id = :id)").param("id", id).update();
+        }
+        return rated;
+    }
+
+    /** The latest answer with this key whose results still exist. */
+    public Optional<ReusableAnswer> findReusable(String answerKey) {
+        return database.sql("""
+                        SELECT id, draft, answer, periods FROM run
+                        WHERE answer_key = :key AND status = 'DONE' AND NOT EXISTS (
+                            SELECT 1 FROM run_step s LEFT JOIN run_result r ON r.run_id = s.run_id AND r.result_id = s.result_id AND r.expires_at > now()
+                            WHERE s.run_id = run.id AND s.result_id IS NOT NULL AND r.run_id IS NULL)
+                        ORDER BY started_at DESC LIMIT 1""")
+                .param("key", answerKey)
+                .query((row, n) -> new ReusableAnswer(row.getObject("id", UUID.class), row.getString("draft"), row.getString("answer"), row.getString("periods"))).optional();
+    }
+
+    /** What a business has used today and what is running now. Quick questions and stored answers need no model and do not count. */
+    public BusinessUsage usageOf(BusinessProfile business) {
+        return database.sql("""
+                        SELECT count(*) FILTER (WHERE status = 'RUNNING') AS running, count(*) FILTER (WHERE today) AS questions,
+                               coalesce(sum(cost_usd) FILTER (WHERE today), 0) AS dollars
+                        FROM (SELECT status, cost_usd, started_at >= date_trunc('day', now(), :zone) AS today FROM run
+                              WHERE tenant_id = :tenant AND model IS NOT NULL AND started_at >= now() - interval '2 days') latest""")
+                .param("zone", business.timeZone().getId()).param("tenant", business.id())
+                .query((row, n) -> new BusinessUsage(row.getInt("running"), row.getInt("questions"), row.getBigDecimal("dollars"))).single();
     }
 
     /** Runs whose application copy has stopped. No copy works on a question for so long. */
