@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -27,6 +28,8 @@ class RunsIT {
     Conversations conversations;
     @Autowired
     AccessScopes accessScopes;
+    @Autowired
+    JdbcClient database;
 
     private AccessScope owner;
     private AccessScope stranger;
@@ -105,5 +108,19 @@ class RunsIT {
 
         runs.failAbandoned(Duration.ZERO);
         assertThat(runs.find(run, owner)).hasValueSatisfying(stored -> assertThat(stored.failure()).isEqualTo(FailureReason.INTERRUPTED));
+    }
+
+    @Test
+    void forgetsConversationsThatNobodyHasUsedForAYear() {
+        runs.finish(run, outcome("Hello"), COST);
+        UUID recent = conversations.open(owner);
+        UUID old = conversation;
+        database.sql("UPDATE conversation SET last_used_at = now() - interval '366 days' WHERE id = :id").param("id", old).update();
+
+        conversations.deleteExpired();
+
+        assertThat(runs.find(run, owner)).isEmpty();
+        assertThat(conversations.use(old, owner)).isFalse();
+        assertThat(conversations.use(recent, owner)).isTrue();
     }
 }

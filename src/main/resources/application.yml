@@ -67,6 +67,8 @@ reporter:
     query-time: 30s
   results:
     keep: 30d
+  conversations:
+    keep: 365d                                  # questions and answers, after a conversation was last used
   limits:
     questions-per-minute: 10                    # per user
     report-calls-per-minute: 60                 # per user

@@ -2,7 +2,9 @@ package com.agenticreporter.conversation;
 
 import com.agenticreporter.identity.AccessScope;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
@@ -16,9 +18,11 @@ public class Conversations {
     }
 
     private final JdbcClient database;
+    private final ConversationProperties properties;
 
-    Conversations(JdbcClient database) {
+    Conversations(JdbcClient database, ConversationProperties properties) {
         this.database = database;
+        this.properties = properties;
     }
 
     public UUID open(AccessScope scope) {
@@ -50,5 +54,15 @@ public class Conversations {
                         ORDER BY started_at""")
                 .param("id", conversationId).param("limit", limit)
                 .query((row, n) -> new Exchange(row.getString("question"), row.getString("draft"))).list();
+    }
+
+    /** With a question go its steps, its results and its place in a ticket. The ticket itself stays. */
+    @Scheduled(fixedDelayString = "PT6H")
+    @Transactional
+    public void deleteExpired() {
+        String expired = "last_used_at < now() - make_interval(secs => :seconds)";
+        long seconds = properties.keep().toSeconds();
+        database.sql("DELETE FROM run WHERE conversation_id IN (SELECT id FROM conversation WHERE " + expired + ")").param("seconds", seconds).update();
+        database.sql("DELETE FROM conversation c WHERE " + expired + " AND NOT EXISTS (SELECT 1 FROM run r WHERE r.conversation_id = c.id)").param("seconds", seconds).update();
     }
 }
