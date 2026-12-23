@@ -1,18 +1,24 @@
-# The model through OpenRouter instead of directly from Anthropic. Use it together with another profile, such as dev,openrouter
+# A small model of OpenAI through OpenRouter. Use it together with another profile, such as dev,openrouter
 spring:
   ai:
-    anthropic:
-      base-url: https://openrouter.ai/api        # speaks the Messages API of Anthropic; the client adds /v1/messages
-      api-key: ${OPENROUTER_API_KEY:${ANTHROPIC_API_KEY:}}
-      custom-headers:
-        x-session-id: reports                    # keeps all requests at one provider: only there the cache and the thinking blocks are valid
+    model:
+      chat: openai                               # the interface of OpenAI, which OpenRouter offers for all its models
+    openai:
+      base-url: https://openrouter.ai/api/v1
+      api-key: ${OPENROUTER_API_KEY:${ANTHROPIC_API_KEY:no-key}}      # never empty: the library would take OPENAI_API_KEY and send it here
+      timeout: 60s
+      max-retries: 2
       chat:
-        model: anthropic/claude-haiku-5.5
+        model: openai/gpt-6-luna
+        max-completion-tokens: 8000
+        reasoning-effort: ${reporter.model.effort}
+        prompt-cache-key: reports                # the guide is the same for all questions, so they can share one cache
 
 reporter:
   model:
-    price:                                       # dollars per million tokens, for prompts up to 100,000 tokens
-      input: 0.10
+    input-includes-cache: true
+    price:                                       # dollars per million tokens
+      input: 0.125                               # the price for writing to the cache. New input can also cost only 0.10, but the library does not say which
       cache-read: 0.01
       cache-write: 0.125
       output: 0.50

@@ -44,7 +44,7 @@ You need Java 21 and Docker. On Windows, write `.\mvnw` instead of `./mvnw`.
    | Key of | Variable | Profiles in step 3 | Model |
    |---|---|---|---|
    | Anthropic | `ANTHROPIC_API_KEY` | `dev` | Claude Sonnet 5.6 |
-   | OpenRouter | `OPENROUTER_API_KEY` | `dev,openrouter` | Claude Haiku 5.5, about twenty times cheaper |
+   | OpenRouter | `OPENROUTER_API_KEY` | `dev,openrouter` | GPT-6 Luna, about twenty times cheaper |
 
 3. Start the application. The first start creates the tables and fills them with one year of mock data for five businesses.
 

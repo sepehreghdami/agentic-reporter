@@ -23,6 +23,15 @@ spring:
     encoding: UTF-8
     fallback-to-system-locale: false
   ai:
+    model:
+      chat: anthropic                           # the profile openrouter uses the other library
+      embedding: none                           # the parts of the libraries that we do not need
+      image: none
+      moderation: none
+      decision: none
+      audio:
+        speech: none
+        transcription: none
     tools:
       resolution:
         fallback:
@@ -30,7 +39,7 @@ spring:
       limits:
         on-limit-exceeded: return_error_response
     anthropic:
-      api-key: ${ANTHROPIC_API_KEY:}            # without a key everything works except the questions that need a model
+      api-key: ${ANTHROPIC_API_KEY:no-key}      # without a key everything works except the questions that need a model
       timeout: 60s
       max-retries: 2
       chat:
@@ -54,6 +63,7 @@ reporter:
     answer-version: 1                           # must grow when a report calculates something in another way
   model:
     effort: medium
+    input-includes-cache: false                 # Anthropic counts cached tokens separately, OpenAI counts them as input too
     price:                                      # dollars per million tokens, for the model above
       input: 2
       cache-read: 0.10

@@ -605,7 +605,7 @@ class ToolGate {
 
 The provider and the model are configuration. The first choice is Claude Sonnet 5.6 (`claude-sonnet-5-6`), because all trials used it. Claude Opus 5.6 is stronger and costs twice as much. The test questions decide whether a different model is worth it.
 
-The profile `openrouter` reaches the model through [OpenRouter](https://openrouter.ai/docs/guides/community/anthropic-agent-sdk), which offers the same interface as Anthropic. Only settings change: the address, the key, the name of the model and its price. This profile uses the small model Claude Haiku 5.5, which costs a twentieth. OpenRouter can send each request to a different company that runs the model. The cache and the thinking blocks of earlier steps are only valid at one of them, so a fixed `x-session-id` asks OpenRouter to stay with one.
+The profile `openrouter` uses a small model of OpenAI, GPT-6 Luna, through [OpenRouter](https://openrouter.ai/docs/quickstart). It costs about a twentieth. Spring AI hides the difference between the two providers, so the agent, the tools and the checks stay the same. Only settings change: the library, the address, the key, the name of the model and its price. OpenAI also counts tokens in another way (cached ones are a part of the input), and `reporter.model.input-includes-cache` tells this to the calculation of the cost. OpenAI caches by itself, so the options for caching below are only for Anthropic.
 
 ```yaml
 spring:
@@ -613,7 +613,7 @@ spring:
     tools:
       resolution.fallback.enabled: true    # only together with our resolver for unknown tools, see section 6.7
     anthropic:
-      api-key: ${ANTHROPIC_API_KEY:}       # without a key everything works except the questions that need a model
+      api-key: ${ANTHROPIC_API_KEY:no-key} # without a key everything works except the questions that need a model
       timeout: 60s
       max-retries: 2
       chat:
@@ -1794,7 +1794,7 @@ For development, PostgreSQL runs in a container (Docker Compose, with the memory
 | Loop | A scripted model that always plays the same steps: errors, an unknown tool, a text that was cut, budget used, cancelled, `ask_owner` together with another tool | no |
 | Answers | About 50 real questions, three times each | yes |
 
-All levels except the last exist and run with `./mvnw verify`: 440 tests, which need no key and cost nothing. The last one is not built yet. It is the next step as soon as there is a key for the model. It then runs before a new guide, a new model or a new report goes live.
+All levels except the last exist and run with `./mvnw verify`: 442 tests, which need no key and cost nothing. The last one is not built yet. It is the next step as soon as there is a key for the model. It then runs before a new guide, a new model or a new report goes live.
 
 ### 19.2 The test questions
 
@@ -2023,7 +2023,7 @@ The rounds before that compared the possible designs. They used 56 questions: 18
 
 | What | How | Result |
 |---|---|---|
-| The database scripts, the lock, the reports, the guard, the number check, the loop, the limits, the stored answers | 440 automatic tests on PostgreSQL 17.12. A scripted model plays the part of the real one | All pass |
+| The database scripts, the lock, the reports, the guard, the number check, the loop, the limits, the stored answers | 442 automatic tests on PostgreSQL 17.12. A scripted model plays the part of the real one | All pass |
 | The SQL guard | The 332 recorded queries of the lab and a list of attacks | 330 accepted, the 2 with a second statement refused, all attacks refused |
 | The mock data | The generator in Java, five businesses, 12 months, 202,791 orders | The totals of the views equal the totals of the tables |
 | The page | In a browser, in Persian and English, light and dark, on a large screen and a phone | Quick questions, progress, tables, charts, options, stopping and the message without a key work |
@@ -2032,6 +2032,7 @@ The rounds before that compared the possible designs. They used 56 questions: 18
 **What this does not show:**
 
 - The application has not yet talked to the real model. The model worked with the same guide and the same tools in the lab, but through a test program. So the quality of the answers in the application, the real cost and the real time are not measured yet.
+- The profile `openrouter` was only tried with a local stand-in. On the development computer OpenRouter refused every request of the application with "403 Access denied by security policy", with the library for Anthropic and with the one for OpenAI. A plain request with `curl` reached its interface. OpenRouter has to say why.
 - The questions of [19.2](#192-the-test-questions) exist as a plan only.
 - There was no test under load, with two copies, or with a replica.
 - The data is mock data with planted events. Real data is messier, and real owners ask differently.

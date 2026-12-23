@@ -12,18 +12,20 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** The only place that knows the provider. Another model needs other properties, and here other options for caching. */
+/** The only place that knows a provider. Anthropic needs options that have no property. OpenAI needs none: it caches by itself. */
 @Configuration(proxyBeanMethods = false)
 class ModelConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(ModelConfiguration.class);
+    private static final String NO_KEY = "no-key";                               // the default in application.yml
 
     @Bean
-    ChatClient reportChatClient(ChatClient.Builder builder, ChatModel model, ModelProperties properties, @Value("${spring.ai.anthropic.api-key:}") String apiKey) {
+    ChatClient reportChatClient(ChatClient.Builder builder, ChatModel model, ModelProperties properties,
+                                @Value("${spring.ai.${spring.ai.model.chat}.api-key:}") String apiKey) {
+        if (apiKey.equals(NO_KEY)) {
+            log.warn("There is no key for the model. Questions that need it will fail. The reports and the quick questions work without it");
+        }
         if (model.getOptions() instanceof AnthropicChatOptions options) {
-            if (apiKey.isBlank()) {
-                log.warn("There is no key for the model. Questions that need it will fail. The reports and the quick questions work without it");
-            }
             builder.defaultOptions(options.mutate()
                     .effort(OutputConfig.Effort.of(properties.effort()))
                     .cacheOptions(AnthropicCacheOptions.builder()
