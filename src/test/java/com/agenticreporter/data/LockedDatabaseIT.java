@@ -64,6 +64,12 @@ class LockedDatabaseIT {
     }
 
     @Test
+    void usesThePlannerSettingsForReports() {
+        assertThat(database.queryOfModel(alphaOwner(), "SELECT current_setting('enable_nestloop') || ' ' || current_setting('jit')").rows().getFirst()).containsExactly("off off");
+        assertThat(database.queryOfModel(eastManager(), "SELECT current_setting('enable_nestloop') || ' ' || current_setting('jit')").rows().getFirst()).containsExactly("off off");
+    }
+
+    @Test
     void cutsAResultThatHasTooManyRows() {
         QueryRows result = database.queryOfModel(alphaOwner(), "SELECT * FROM generate_series(1, 60000)");
 

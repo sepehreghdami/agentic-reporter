@@ -1127,6 +1127,13 @@ The time limit is set twice, in the database and in the PostgreSQL driver, becau
 
 So the lock costs a few milliseconds, and the orders of other businesses hardly slow a query down. What counts is the size of the own business. For a very large one with 443,715 orders, half of the queries took at most 0.16 seconds, and the slowest took 4.5 seconds, with three queries running at the same time. This is close to the limit of 5 seconds. For such a customer the visible period can be made shorter, or the reports move to a replica with a longer time limit ([13.4](#134-how-the-database-is-protected)). (Measured on a laptop, PostgreSQL in a container with four processor cores.)
 
+**Joins need two settings.** PostgreSQL cannot look through the lock, so it expects far too few rows. For most queries this does no harm. But "What do people order together with a burger?" reads `order_items` twice, and PostgreSQL chose a loop that had not ended after 20 seconds. The connections for reports therefore switch off this kind of loop (`enable_nestloop`) and the compiling of queries (`jit`). Measured on the development database with 110 of the 330 recorded queries:
+
+| | Sum | 95% took at most | Slowest | The burger query |
+|---|---|---|---|---|
+| Normal settings | 8.9 s | 227 ms | 3,787 ms | stopped after 5 s |
+| With the two settings | 3.0 s | 86 ms | 131 ms | 80 ms |
+
 **What still has to be tested:**
 
 - the lock on a replica, if one is used
@@ -1794,7 +1801,7 @@ For development, PostgreSQL runs in a container (Docker Compose, with the memory
 | Loop | A scripted model that always plays the same steps: errors, an unknown tool, a text that was cut, budget used, cancelled, `ask_owner` together with another tool | no |
 | Answers | About 50 real questions, three times each | yes |
 
-All levels except the last exist and run with `./mvnw verify`: 442 tests, which need no key and cost nothing. The last one is not built yet. It is the next step as soon as there is a key for the model. It then runs before a new guide, a new model or a new report goes live.
+All levels except the last exist and run with `./mvnw verify`: 449 tests, which need no key and cost nothing. The last one is not built yet. It is the next step as soon as there is a key for the model. It then runs before a new guide, a new model or a new report goes live.
 
 ### 19.2 The test questions
 
@@ -2023,7 +2030,7 @@ The rounds before that compared the possible designs. They used 56 questions: 18
 
 | What | How | Result |
 |---|---|---|
-| The database scripts, the lock, the reports, the guard, the number check, the loop, the limits, the stored answers | 442 automatic tests on PostgreSQL 17.12. A scripted model plays the part of the real one | All pass |
+| The database scripts, the lock, the reports, the guard, the number check, the loop, the limits, the stored answers | 449 automatic tests on PostgreSQL 17.12. A scripted model plays the part of the real one | All pass |
 | The SQL guard | The 332 recorded queries of the lab and a list of attacks | 330 accepted, the 2 with a second statement refused, all attacks refused |
 | The mock data | The generator in Java, five businesses, 12 months, 202,791 orders | The totals of the views equal the totals of the tables |
 | The page | In a browser, in Persian and English, light and dark, on a large screen and a phone | Quick questions, progress, tables, charts, options, stopping and the message without a key work |
@@ -2115,7 +2122,7 @@ payments: order_id, branch, business_date, month_start, month_label, method (CAS
 refunds: order_id, branch, business_date, month_start, month_label, method, amount, reason
 
 week_start, month_start and month_label follow the calendar of this business. Group by them for weeks and months.
-In a query with several views, or with the same view twice, filter each of them on business_date. Without this the query is too slow.
+In a query with several views, or with the same view twice, filter each of them on business_date, so that it stays fast.
 
 ## Definitions
 - Sales, revenue or turnover: SUM(net) of closed orders. After discounts, without tax and tips. Refunds are not subtracted; report them separately if they matter.
@@ -2128,8 +2135,8 @@ There is no data about stock, shifts, wages, other expenses, customers, reservat
 
 ## How to work
 - A simple figure needs one step. For a question with more than three steps, first write your plan with update_plan: two to six short steps in the owner's language. Change it when you learn something.
-- "Why" and "what should I do" questions: first check that the change is real and how big it is. Then split it by branch, channel, category, product, hour and weekday, and into number of orders and value per order. Follow the largest contribution until it is concrete. Do not stop there: look at each of these splits once, because a second cause can hide behind a large one.
-- Then look inside the largest drops: the days and hours of that branch, the days of that product. Days or hours without any sales are the most important finding. Name them exactly.
+- "Why" and "what should I do" questions: first check that the change is real and how big it is. Then split it by branch, channel, category, product, hour and weekday, and into number of orders and value per order. Follow the largest contribution until it is concrete. Do not stop there: look at each of these splits once for the whole business, because a second cause can hide behind a large one.
+- Then look inside the largest drops: that branch by day and hour together, that product by day. A gap of some days hides in the sum of a week. Days or hours without any sales are the most important finding. Name them exactly.
 - Today is not over. Compare a running week or month with the same number of complete days.
 - A period that is named once holds for the whole question, also for its second part.
 - If a question has a usual reading, choose it and name it in the answer. Use ask_owner only if two readings lead to different figures and neither is usual.

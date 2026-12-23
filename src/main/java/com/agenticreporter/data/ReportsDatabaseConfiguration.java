@@ -19,6 +19,11 @@ class ReportsDatabaseConfiguration {
     static final String WITH_COSTS = "reportsWithCosts";
     static final String WITHOUT_COSTS = "reportsWithoutCosts";
     private static final long CONNECTION_TIMEOUT_MILLIS = 3_000;
+    /**
+     * Behind the lock PostgreSQL expects far too few rows. For some joins it then chose a loop that took 5 seconds and
+     * more instead of 0.1. Compiling a query (JIT) also takes longer here than it saves.
+     */
+    private static final String PLANNER_SETTINGS = "SET enable_nestloop = off; SET jit = off";
 
     @Bean(name = WITH_COSTS, defaultCandidate = false)
     HikariDataSource reportsWithCosts(ReportsDatabaseProperties properties) {
@@ -45,6 +50,7 @@ class ReportsDatabaseConfiguration {
         config.setMaximumPoolSize(properties.poolSize());
         config.setMinimumIdle(1);
         config.setConnectionTimeout(CONNECTION_TIMEOUT_MILLIS);
+        config.setConnectionInitSql(PLANNER_SETTINGS);
         config.setInitializationFailTimeout(-1);                                    // the application also starts while the replica is down
         config.addDataSourceProperty("maxResultBuffer", properties.maxResultSize());
         config.addDataSourceProperty("ApplicationName", "agentic-reporter");

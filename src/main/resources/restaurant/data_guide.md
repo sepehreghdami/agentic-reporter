@@ -14,7 +14,7 @@ payments: order_id, branch, business_date, month_start, month_label, method (CAS
 refunds: order_id, branch, business_date, month_start, month_label, method, amount, reason
 
 week_start, month_start and month_label follow the calendar of this business. Group by them for weeks and months.
-[sql] In a query with several views, or with the same view twice, filter each of them on business_date. Without this the query is too slow.
+[sql] In a query with several views, or with the same view twice, filter each of them on business_date, so that it stays fast.
 
 ## Definitions
 - Sales, revenue or turnover: SUM(net) of closed orders. After discounts, without tax and tips. Refunds are not subtracted; report them separately if they matter.
