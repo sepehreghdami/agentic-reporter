@@ -1,0 +1,14 @@
+# build
+target/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# local settings and secrets
+.env
+*.local.yml
+
+# logs and generated files
+*.log
