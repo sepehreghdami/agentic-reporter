@@ -54,6 +54,12 @@ You need Java 21 and Docker. On Windows, write `.\mvnw` instead of `./mvnw`.
 
 4. Open <http://localhost:8080> and choose a user at the top of the page.
 
+**In IntelliJ.** Run or debug the class `AgenticReporterApplication` with the VM option `-Dspring.profiles.active=dev` (or `dev,openrouter`) and the key as an environment variable of the run configuration. This is the same as step 3.
+
+**Behind a proxy.** Java does not read the variable `HTTPS_PROXY`. Add the VM options `-Dhttps.proxyHost=... -Dhttps.proxyPort=...`. In step 3 they go into `"-Dspring-boot.run.jvmArguments=..."`.
+
+**A look into the database.** Connect any PostgreSQL client to `localhost`, port 5433, database `reporter`, user `postgres`. The password for development stands in [compose.yaml](compose.yaml). The business tables are in the schema `public`. The views of the model in the schema `ai` are empty for every client: they show rows only to a connection with a signed access card.
+
 In development the clock stands still at 22 December 2026, 9:30, so that "yesterday" always means the same day. The settings are in [application.yml](src/main/resources/application.yml), [application-dev.yml](src/main/resources/application-dev.yml) and [application-openrouter.yml](src/main/resources/application-openrouter.yml).
 
 ### The mock businesses
