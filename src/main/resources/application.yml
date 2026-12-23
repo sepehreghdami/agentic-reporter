@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: agentic-reporter
+  datasource:                                   # the application's own tables, and the access cards
+    url: ${DB_URL}
+    username: reporter_app
+    password: ${DB_APP_PASSWORD}
+    hikari:
+      maximum-pool-size: 10
+  flyway:                                       # the owner of all tables; no other part of the application uses this user
+    user: reporter_owner
+    password: ${DB_OWNER_PASSWORD}

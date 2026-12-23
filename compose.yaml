@@ -1,0 +1,23 @@
+# The database for development:  docker compose up -d
+# It listens on this computer only. The password is for development and stands in application-dev.yml too.
+name: agentic-reporter
+services:
+  postgres:
+    image: postgres:17.12
+    environment:
+      POSTGRES_PASSWORD: reporter-dev
+      REPORTER_DB_PASSWORD: reporter-dev
+    ports:
+      - "127.0.0.1:5433:5432"
+    ulimits:
+      data: 536870912             # 512 MB per process: one query cannot use up the memory of the server (DESIGN.md, 13.4)
+    volumes:
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "reporter_app", "-d", "reporter"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  postgres-data:

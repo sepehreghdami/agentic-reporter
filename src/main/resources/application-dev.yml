@@ -1,0 +1,7 @@
+# Development: the database of compose.yaml
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/reporter
+    password: reporter-dev
+  flyway:
+    password: reporter-dev
