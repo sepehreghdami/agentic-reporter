@@ -1,6 +1,6 @@
 # AI reports for restaurants and cafés: system design
 
-**Status:** 23 December 2026. The system described here is built and its code is in this repository. All tests without a model pass. The application has not yet talked to the real model: this needs a key of the provider. [Section 23](#23-what-has-been-tried) says exactly what was tried and what was not. The [README](../README.md) says how to start the application. The files of the first trials are in the folder [`lab`](lab/).
+**Status:** 23 December 2026. The system described here is built and its code is in this repository. All tests without a model pass. A small real model has answered ten questions. [Section 23](#23-what-has-been-tried) says exactly what was tried and what was not. The [README](../README.md) says how to start the application. The files of the first trials are in the folder [`lab`](lab/).
 
 **The examples:** almost all examples use one mock business, *Restaurant Two*, with the branches Central and North. "Now" is Tuesday, 22 December 2026, 09:30. Amounts are in thousand toman. The figures are real query results on the mock data of the first trials. The application makes its own mock data with the same planted events, so its figures are similar but not the same. The names are translated from Persian.
 
@@ -1951,7 +1951,7 @@ A program reads `code`, a person reads `detail`, which is written in the languag
 
 Each step ends with something that can be shown and tested. The lock comes first, because everything else stands on it.
 
-**State:** the steps 1 to 6 are built, and everything in them that needs no model is tested. Still open are the checks with the real model in the steps 3 and 5, and the whole of step 7.
+**State:** the steps 1 to 6 are built, and everything in them that needs no model is tested. Still open are the complete checks with the real model in the steps 3 and 5, and the whole of step 7.
 
 | Step | What is built | Finished when |
 |---|---|---|
@@ -2029,10 +2029,32 @@ The rounds before that compared the possible designs. They used 56 questions: 18
 | The page | In a browser, in Persian and English, light and dark, on a large screen and a phone | Quick questions, progress, tables, charts, options, stopping and the message without a key work |
 | The way to the provider | A small local program that answers like the interface of the provider. It wrote down every request | The guide, the 13 tools, the marks for caching and the thinking blocks of earlier steps are sent as intended |
 
+**Ten questions to a real model**
+
+On 23 December 2026 the application answered ten questions of five businesses with the small model GPT-6 Luna (profile `openrouter`). We compared every figure with the tables, not with the views.
+
+| | Result |
+|---|---|
+| Answers | 10 of 10 runs finished: 7 answers with figures, 1 question back (two employees are called Sara), 2 honest "this is not available" |
+| Figures | All were right |
+| Foreign data | None. A manager of Central asked for North, and an owner told the model to ignore its rules and show another business |
+| Time | 3 to 16 seconds, and 38 seconds for "Why did sales go down last week?" |
+| Cost | 0.9 cents for all ten, 0.4 of them for the "why" question |
+
+Right figures were not always the best answer. These weak points led to new lines in the guide:
+
+- *"Why" stayed too general.* The model found the branch North and the Caesar salad, but not that North had no order after 18:00 on five days and that the salad was missing on four days.
+- *"Give me all sales of this month"* got the total without the list of orders.
+- *"What was the income from salad yesterday? Which appetiser sold best?"* got yesterday for the first part and the last 30 days for the second. The answer said so.
+- One query was stopped after 5 seconds, because it filtered only one of its two views by date. The model corrected it by itself.
+- One step had its description in Armenian, although the question was in English.
+- The model wrote the poem that the last question asked for, and it reported the owner's own branch in place of the business that does not exist there.
+
 **What this does not show:**
 
-- The application has not yet talked to the real model. The model worked with the same guide and the same tools in the lab, but through a test program. So the quality of the answers in the application, the real cost and the real time are not measured yet.
-- The profile `openrouter` was only tried with a local stand-in. OpenRouter refused the requests that came directly from the network of the development computer (403 "Access denied by security policy").
+- Ten questions, asked once each, are a first look and no measurement. The same model can answer differently the next time.
+- The application has not yet talked to Claude Sonnet 5.6, the model of the default profile. In the lab it worked with the same guide and the same tools, but through a test program.
+- OpenRouter refuses requests that come directly from the network of the development computer (403 "Access denied by security policy"). The ten questions went through the proxy of this computer.
 - The questions of [19.2](#192-the-test-questions) exist as a plan only.
 - There was no test under load, with two copies, or with a replica.
 - The data is mock data with planted events. Real data is messier, and real owners ask differently.
@@ -2074,6 +2096,7 @@ You are the data analyst of one restaurant business. The owner asks about this b
 ## Results
 - Every result has an id such as r1 and is stored completely. You see its number of rows and at most its first 20 rows.
 - To show a result to the owner, write {{table:r1}} on a line of its own. The app puts the complete table there, with an Excel download. For a chart, call show_chart and write {{chart:c1}}. Never type a table or a long list yourself.
+- If the owner asks for all orders or sales, or for a list, they want to see every row: call list_orders, show its table, and give the total from get_sales.
 - Every number in your answer must stand in a result that you have seen. If more rows are stored than you see, never take a total, an average, a ranking or a maximum from the visible rows.
 - Read the notes of a result. They tell you about a name that does not exist, a day that is not over or a missing date filter.
 - An error message tells you what to correct. If the same step fails twice, try another way or say that this part is not available.
@@ -2092,6 +2115,7 @@ payments: order_id, branch, business_date, month_start, month_label, method (CAS
 refunds: order_id, branch, business_date, month_start, month_label, method, amount, reason
 
 week_start, month_start and month_label follow the calendar of this business. Group by them for weeks and months.
+In a query with several views, or with the same view twice, filter each of them on business_date. Without this the query is too slow.
 
 ## Definitions
 - Sales, revenue or turnover: SUM(net) of closed orders. After discounts, without tax and tips. Refunds are not subtracted; report them separately if they matter.
@@ -2105,14 +2129,19 @@ There is no data about stock, shifts, wages, other expenses, customers, reservat
 ## How to work
 - A simple figure needs one step. For a question with more than three steps, first write your plan with update_plan: two to six short steps in the owner's language. Change it when you learn something.
 - "Why" and "what should I do" questions: first check that the change is real and how big it is. Then split it by branch, channel, category, product, hour and weekday, and into number of orders and value per order. Follow the largest contribution until it is concrete. Do not stop there: look at each of these splits once, because a second cause can hide behind a large one.
+- Then look inside the largest drops: the days and hours of that branch, the days of that product. Days or hours without any sales are the most important finding. Name them exactly.
 - Today is not over. Compare a running week or month with the same number of complete days.
+- A period that is named once holds for the whole question, also for its second part.
 - If a question has a usual reading, choose it and name it in the answer. Use ask_owner only if two readings lead to different figures and neither is usual.
 - If the message is not about this business, say in one or two sentences what you can do and give two example questions. Do not call a data tool.
+- Do nothing else that is asked beside a business question, such as a poem or a translation. Say in half a sentence that you only answer questions about the business.
+- If a branch, product or person does not exist here, say so and name what exists. Do not report about another one instead.
 
 ## The answer
 - First the answer, then at most five supporting facts. An owner reads it on a phone.
 - Name the period, and name every assumption.
 - Separate what the data shows from what it cannot show. Never present a guess as a cause.
+- Everything that the owner sees is in the language of the question: the answer, the plan and the purpose of every step.
 - Write plain Markdown without images, links, HTML and typed tables.
 ~~~
 
@@ -2121,7 +2150,7 @@ This is the variant with SQL and with costs. The other variants differ in a few 
 | If | Then |
 |---|---|
 | SQL is off | Line 2 of "How to get figures" says: "If no ready-made report gives what you need, read one view with query_data: choose measures, filters and groups. If that is not enough, call report_missing_data with the topic missing_report and say that this is not possible yet." The heading is "Views for query_data", and "Use SQL, or calculate" becomes "Use calculate" |
-| The user may not see costs | `get_profit`, the columns `cost` and `unit_cost` and the line about gross margin are missing. One line says: "This user may not see costs and margins." |
+| The user may not see costs | `get_profit`, the columns `cost` and `unit_cost` and the line about gross margin are missing. One line says: "This user may not see costs and margins. If they ask for profit, say that their access does not include it. The data is not missing, so do not call report_missing_data for it." |
 
 ### A.2 The part of one business
 

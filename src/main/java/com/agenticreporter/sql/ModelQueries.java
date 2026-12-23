@@ -61,7 +61,7 @@ public class ModelQueries {
             return database.queryOfModel(scope, query.sql());
         } catch (ReportsDatabaseException e) {
             throw switch (e.reason()) {
-                case TIMEOUT -> new ReportException(ReportError.TIMEOUT, "The query took too long. Choose a shorter period or fewer groups", e);
+                case TIMEOUT -> new ReportException(ReportError.TIMEOUT, "The query took too long. Filter every view on business_date, or choose a shorter period or fewer groups", e);
                 case TOO_LARGE -> new ReportException(ReportError.SQL_ERROR, "The query or its result is too large. Ask for less", e);
                 case REJECTED -> new ReportException(ReportError.SQL_ERROR, "PostgreSQL says: " + e.getMessage(), e);
                 case UNAVAILABLE -> {

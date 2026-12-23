@@ -27,7 +27,7 @@ question ──► quick question or stored answer? ──► answer without the
 - **Free questions** go through SQL that the model writes. It may read five views only, one SELECT at a time, with limits for time, rows and cost. A switch turns this off (`reporter.sql.enabled`, or per business in the table `tenant`). The model then says what is missing, and a ticket is opened.
 - **Large results** stay on the server. The model sees the first 20 rows, the owner sees all of them page by page and as an Excel file.
 
-**State.** Everything described here is built and tested with a scripted model. The application has not yet talked to the real model, and there was no load test. [Section 23 of the design](docs/DESIGN.md#23-what-has-been-tried) has the details.
+**State.** Everything described here is built and tested with a scripted model. A small real model has answered ten questions with the right figures. There was no larger test of the answers and no load test. [Section 23 of the design](docs/DESIGN.md#23-what-has-been-tried) has the details.
 
 ## Start it
 
