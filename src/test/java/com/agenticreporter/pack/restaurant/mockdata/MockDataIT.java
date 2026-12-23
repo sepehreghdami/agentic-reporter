@@ -13,6 +13,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,7 +34,7 @@ class MockDataIT {
     static List<AccessScope> users() {
         List<AccessScope> scopes = new ArrayList<>();
         for (MockBusiness b : MockBusinesses.all()) {
-            BusinessProfile profile = new BusinessProfile(b.id(), b.name(), b.amountUnit(), b.timeZone(), null, b.calendar(), b.weekStart(), 800);
+            BusinessProfile profile = new BusinessProfile(b.id(), b.name(), b.amountUnit(), b.timeZone(), null, b.calendar(), b.weekStart(), LocalTime.of(4, 0), 800);
             for (MockBusiness.User user : b.users()) {
                 VisibleBranches branches = user.branchIds().isEmpty() ? VisibleBranches.everyBranch() : VisibleBranches.only(user.branchIds());
                 scopes.add(new AccessScope(user.id(), profile, branches, user.seesCosts(), FIRST_DAY));

@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
@@ -45,7 +46,7 @@ public final class TwoBusinesses {
     }
 
     private static AccessScope scope(long business, String name, VisibleBranches branches, boolean seesCosts, LocalDate firstDay) {
-        BusinessProfile profile = new BusinessProfile(business, name, "euro", ZoneId.of("UTC"), Locale.UK, CalendarSystem.GREGORIAN, DayOfWeek.MONDAY, 800);
+        BusinessProfile profile = new BusinessProfile(business, name, "euro", ZoneId.of("UTC"), Locale.UK, CalendarSystem.GREGORIAN, DayOfWeek.MONDAY, LocalTime.of(4, 0), 800);
         return new AccessScope(business, profile, branches, seesCosts, firstDay);
     }
 
