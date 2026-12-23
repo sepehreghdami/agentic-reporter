@@ -10,7 +10,7 @@ export function formatter(me) {
     const t = texts(me.locale);
     const number = new Intl.NumberFormat(me.locale, { maximumFractionDigits: 2 });
     const code = new Intl.NumberFormat(me.locale, { useGrouping: false });
-    const amount = new Intl.NumberFormat(me.locale, { maximumFractionDigits: 1 });
+    const percent = new Intl.NumberFormat(me.locale, { maximumFractionDigits: 1 });
     const compact = new Intl.NumberFormat(me.locale, { notation: 'compact', maximumFractionDigits: 1 });
     const long = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' });
     const longWithYear = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -31,7 +31,7 @@ export function formatter(me) {
                 return value ? t.yes : t.no;
             }
             if (typeof value === 'number') {
-                return column.kind === 'TEXT' ? code.format(value) : column.kind === 'PERCENT' ? amount.format(value) + percentSign : column.kind === 'AMOUNT' ? amount.format(value) : number.format(value);
+                return column.kind === 'TEXT' ? code.format(value) : column.kind === 'PERCENT' ? percent.format(value) + percentSign : number.format(value);
             }
             if (DAY.test(value)) {
                 return long.format(asDate(value));

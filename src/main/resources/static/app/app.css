@@ -67,6 +67,7 @@ button.link { background: none; color: var(--accent); border: 0; padding: 0; }
 select { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; max-width: 60vw; }
 
 .bar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--surface); border-block-end: 1px solid var(--line); }
+.bar strong { white-space: nowrap; }
 .space { flex: 1; }
 .columns { flex: 1; display: flex; min-height: 0; }
 
@@ -137,5 +138,8 @@ td.number { direction: ltr; }
 
 @media (max-width: 760px) {
     nav { display: none; }
+    .bar { flex-wrap: wrap; gap: 6px 10px; }
+    #user-label { display: none; }
+    #user-choice, #user { min-width: 0; max-width: 100%; }
     .question { max-width: 95%; }
 }

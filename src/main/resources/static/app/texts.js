@@ -7,7 +7,7 @@ const TEXTS = {
         working: 'I am looking at your data …', certified: 'Checked report', certifiedHelp: 'All figures come from ready-made reports with fixed definitions.',
         computed: 'Calculated for this question', computedHelp: 'At least one figure comes from a query that was written for this question. Look at the steps if it matters.',
         answeredOn: day => `Answered on ${day}, the data is unchanged since then`, how: 'How was this calculated?', good: 'Good answer', bad: 'Bad answer', thanks: 'Thank you',
-        cancelled: 'Stopped.', excel: 'Excel', rows: n => `${n} rows`, cut: n => `Only the first ${n} rows. There are more`, page: (p, n) => `Page ${p} of ${n}`, next: 'Next', previous: 'Back',
+        cancelled: 'Stopped.', excel: 'Excel', rows: n => n === '1' ? '1 row' : `${n} rows`, cut: n => `Only the first ${n} rows. There are more`, page: (p, n) => `Page ${p} of ${n}`, next: 'Next', previous: 'Back',
         asTable: 'Show as table', asChart: 'Show as chart', gone: 'This table is no longer stored. Please ask again.', others: 'Others',
         noLogin: 'Please open this page from your restaurant software. There is no login here.', connection: 'The connection was lost. Please load the page again.',
         yes: 'Yes', no: 'No'

@@ -66,7 +66,7 @@ export function chart(block, format) {
         const radius = lying ? (rightToLeft ? [4, 0, 0, 4] : [0, 4, 4, 0]) : [4, 4, 0, 0];
         return {
             animation: false,
-            grid: { left: 8, right: 16, top: series.length > 1 ? 40 : 16, bottom: 8, containLabel: true },
+            grid: { left: lying && rightToLeft ? 32 : 8, right: lying && !rightToLeft ? 32 : 16, top: series.length > 1 ? 40 : 16, bottom: 8, containLabel: true },
             legend: series.length > 1 ? { top: 0, textStyle: text, itemWidth: 14, itemHeight: lines ? 3 : 10, icon: 'roundRect' } : undefined,
             tooltip: {
                 trigger: 'axis', confine: true, backgroundColor: colour('surface'), borderColor: colour('line'), axisPointer: { type: lines ? 'line' : 'shadow', lineStyle: { color: colour('text-2'), width: 1 } },
