@@ -2032,7 +2032,7 @@ The rounds before that compared the possible designs. They used 56 questions: 18
 **What this does not show:**
 
 - The application has not yet talked to the real model. The model worked with the same guide and the same tools in the lab, but through a test program. So the quality of the answers in the application, the real cost and the real time are not measured yet.
-- The profile `openrouter` was only tried with a local stand-in. On the development computer OpenRouter refused every request of the application with "403 Access denied by security policy", with the library for Anthropic and with the one for OpenAI. A plain request with `curl` reached its interface. OpenRouter has to say why.
+- The profile `openrouter` was only tried with a local stand-in. OpenRouter refused the requests that came directly from the network of the development computer (403 "Access denied by security policy").
 - The questions of [19.2](#192-the-test-questions) exist as a plan only.
 - There was no test under load, with two copies, or with a replica.
 - The data is mock data with planted events. Real data is messier, and real owners ask differently.
