@@ -364,6 +364,8 @@ Copy `pack.shop`, and replace the business tables and views in the migrations. A
 
 A scripted model takes the place of the real one, so the tests need no key and cost nothing. They attack the lock and the guard, write wrong numbers into answers, break the connection to the model, and compare every report with a separately written query.
 
+GitHub runs all of them for every pull request ([tests.yml](.github/workflows/tests.yml)).
+
 ## Production readiness
 
 ### Database safety
