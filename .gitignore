@@ -8,6 +8,8 @@ target/
 
 # local settings and secrets
 .env
+.env.*
+!.env.example
 *.local.yml
 
 # logs and generated files

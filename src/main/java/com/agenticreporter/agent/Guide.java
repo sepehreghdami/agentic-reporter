@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * The fixed part of the guide for the model (DESIGN.md, Appendix A). It has four variants, because free SQL can be on or off
+ * The fixed part of the guide for the model (docs/ARCHITECTURE.md, "The guide"). It has four variants, because free SQL can be on or off
  * and a user may see costs or not. Within one variant it is the same for every business, so the provider can cache it.
  * <p>A line that begins with [sql], [no sql], [costs] or [no costs] belongs only to these variants.
  */

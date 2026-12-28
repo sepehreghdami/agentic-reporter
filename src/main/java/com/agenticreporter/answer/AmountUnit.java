@@ -20,6 +20,7 @@ record AmountUnit(BigDecimal size, Pattern currency) {
             case "toman" -> "tomans?|تومان|تومن";
             case "rial" -> "rials?|ریال";
             case "euro" -> "euros?|€|یورو";
+            case "dollar" -> "dollars?|\\$|دلار";
             default -> Pattern.quote(currency);
         };
         return new AmountUnit(size, Pattern.compile("(?iu)\\s*(?:" + words + ")"));

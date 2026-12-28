@@ -10,19 +10,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class NameMatcherTest {
 
-    private static final List<String> MENU = List.of("لاته", "آیس لاته", "کاپوچینو", "سیب‌زمینی سرخ‌کرده", "سالاد سزار", "Flat white");
+    private static final List<String> PRODUCTS = List.of("ماوس", "پد ماوس", "کیبورد", "کارت حافظه‌ی دوربین", "هدفون نویزگیر", "Smart watch");
 
     @ParameterizedTest
-    @CsvSource({"پیش غذا, پیش‌غذا", "کيک, کیک", "ايس لاته, آیس لاته", "FLAT  WHITE, Flat white", "take-away, take away"})
+    @CsvSource({"کتاب خوان, کتاب‌خوان", "کيف, کیف", "اسپيکر, اسپیکر", "ايينه, آیینه", "SMART  WATCH, Smart watch", "e-reader, e reader"})
     void readsDifferentSpellingsAsOneName(String typed, String name) {
         assertThat(NameMatcher.same(typed, name)).isTrue();
     }
 
     @Test
     void suggestsNamesThatLookAlike() {
-        assertThat(NameMatcher.close("لته", MENU)).startsWith("لاته");
-        assertThat(NameMatcher.close("سزار", MENU)).containsExactly("سالاد سزار");
-        assertThat(NameMatcher.close("سیب زمینی", MENU)).containsExactly("سیب‌زمینی سرخ‌کرده");
-        assertThat(NameMatcher.close("sushi", MENU)).isEmpty();
+        assertThat(NameMatcher.close("موس", PRODUCTS)).startsWith("ماوس");
+        assertThat(NameMatcher.close("نویزگیر", PRODUCTS)).containsExactly("هدفون نویزگیر");
+        assertThat(NameMatcher.close("کارت حافظه", PRODUCTS)).containsExactly("کارت حافظه‌ی دوربین");
+        assertThat(NameMatcher.close("sushi", PRODUCTS)).isEmpty();
     }
 }

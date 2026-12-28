@@ -22,7 +22,7 @@ import java.lang.annotation.Target;
         "spring.ai.model.chat=none",                       // no real model: ScriptedModel plays its part
         "reporter.limits.questions-per-minute=1000",       // RequestRatesTest checks this limit
         "reporter.limits.report-calls-per-minute=1000",
-        "reporter.mock-data.from=2026-10-01"})          // a shorter time than in development, but with all planted events
+        "reporter.sample-data.from=2026-10-01"})          // a shorter time than in development, but with all planted events
 @ActiveProfiles("dev")
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @Import(IntegrationTest.DatabaseSettings.class)
@@ -38,7 +38,10 @@ public @interface IntegrationTest {
 
         @Bean
         DynamicPropertyRegistrar databaseUrl() {
-            return registry -> registry.add("spring.datasource.url", TestDatabase::url);
+            return registry -> {
+                registry.add("spring.datasource.url", TestDatabase::url);
+                registry.add("REPORTER_DB_PASSWORD", TestDatabase::password);
+            };
         }
     }
 }

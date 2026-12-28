@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Checks a query of the model before it runs (DESIGN.md, section 8.4). It reads the query with a real SQL parser, and
+ * Checks a query of the model before it runs (docs/ARCHITECTURE.md, "The SQL guard"). It reads the query with a real SQL parser, and
  * what it does not know is refused. The guard is the first of several layers: the database refuses the same things.
  */
 @Component

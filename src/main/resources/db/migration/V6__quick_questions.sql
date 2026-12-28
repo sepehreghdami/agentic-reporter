@@ -1,4 +1,4 @@
--- V6__quick_questions.sql: the buttons of the page (DESIGN.md, section 14.1). They belong to the restaurant pack.
+-- V6__quick_questions.sql: the buttons of the page. They belong to the shop pack.
 -- "period" and "compare" are words of the dates table. Java replaces them with days. {places} are columns of the first row.
 INSERT INTO quick_question (locale, sort_no, tool, label, wordings, arguments, sentence) VALUES
     ('en', 10, 'get_sales', 'Sales yesterday',
@@ -49,6 +49,14 @@ INSERT INTO quick_question (locale, sort_no, tool, label, wordings, arguments, s
      '["پرفروش ترین محصولات", "پرفروش ترین محصولات ما کدامند", "بهترین محصولات", "چی بیشتر از همه فروش میره"]',
      '{"period": "last 30 days", "order_by": "sales", "direction": "desc", "limit": 10}',
      E'محصولاتی که در ۳۰ روز اخیر ({period}) بیشترین فروش را داشتند. اولی **{product}** با {sales} {unit} است:\n\n{{table:r1}}'),
+    ('en', 65, 'get_product_sales', 'Top 3 products, last month',
+     '["what were the top 3 selling products last month", "top 3 selling products last month", "what were our top 3 products last month"]',
+     '{"period": "last month", "order_by": "sales", "direction": "desc", "limit": 3}',
+     E'The three products with the highest sales last month ({period}). First is **{product}** with {sales} {unit}:\n\n{{table:r1}}'),
+    ('fa', 65, 'get_product_sales', 'سه محصول پرفروش ماه گذشته',
+     '["سه محصول پرفروش ماه گذشته کدام بودند", "سه محصول پرفروش ماه گذشته چه بودند", "سه محصول پرفروش ماه قبل", "۳ محصول پرفروش ماه گذشته"]',
+     '{"period": "last month", "order_by": "sales", "direction": "desc", "limit": 3}',
+     E'سه محصولی که ماه گذشته ({period}) بیشترین فروش را داشتند. اولی **{product}** با {sales} {unit} است:\n\n{{table:r1}}'),
     ('en', 70, 'get_profit', 'Margin per product, last month',
      '["which products bring the most profit", "most profitable products"]',
      '{"period": "last month", "order_by": "gross_margin", "direction": "desc", "limit": 10}',

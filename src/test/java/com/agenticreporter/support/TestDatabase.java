@@ -10,12 +10,13 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.UUID;
 
 /** One PostgreSQL for all integration tests of a run. It is set up with the same scripts as the database for development. */
 public final class TestDatabase {
 
-    /** Exists only inside a container that is thrown away after the tests. */
-    private static final String PASSWORD = "reporter-dev";
+    /** A new one for every run of the tests. */
+    private static final String PASSWORD = UUID.randomUUID().toString();
     private static final long MEMORY_PER_PROCESS = 512L * 1024 * 1024;
 
     private static final PostgreSQLContainer CONTAINER = new PostgreSQLContainer("postgres:17.12")
@@ -33,6 +34,11 @@ public final class TestDatabase {
     }
 
     private TestDatabase() {
+    }
+
+    /** For the settings of the application that is under test. */
+    static String password() {
+        return PASSWORD;
     }
 
     public static String url() {

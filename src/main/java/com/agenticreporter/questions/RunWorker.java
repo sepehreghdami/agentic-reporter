@@ -20,6 +20,7 @@ import com.agenticreporter.reports.Label;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
@@ -42,6 +43,8 @@ class RunWorker {
 
     private static final Logger log = LoggerFactory.getLogger(RunWorker.class);
     private static final Duration GRACE = Duration.ofMinutes(1);
+    /** Every line that the log gets while a question is answered carries the id of the run. */
+    private static final String RUN_IN_LOG = "run";
 
     private final ReportAgent agent;
     private final Conversations conversations;
@@ -77,7 +80,7 @@ class RunWorker {
      */
     void begin(StartedRun started, Question question, boolean sqlOn, String answerKey, Runnable whenOver) {
         threads.execute(() -> {
-            try {
+            try (MDC.MDCCloseable ignored = MDC.putCloseable(RUN_IN_LOG, started.runId().toString())) {
                 work(started, question, sqlOn, answerKey);
             } catch (RuntimeException e) {                                              // only if the final state could not be stored
                 log.error("Run {} has no final state. The clean-up will end it", started.runId(), e);
@@ -102,6 +105,7 @@ class RunWorker {
         working.put(run.id(), thread);
         long second = 1_000;                                                            // one interrupt can get lost, so it comes again every second
         ScheduledFuture<?> alarm = timer.scheduleAtFixedRate(thread::interrupt, budgetLimits.time().toMillis() + 50, second, TimeUnit.MILLISECONDS);
+        log.info("Run started for business {} (free SQL: {})", question.scope().business().id(), sqlOn);     // never the question: it can hold personal data
         ReportAgent.Result result = null;
         RuntimeException problem = null;
         try {
@@ -128,6 +132,7 @@ class RunWorker {
         if (!runs.finish(run.id(), outcome, costOf(run))) {
             runs.addCost(run.id(), costOf(run));                                        // stopped in the last moment
         }
+        log.info("Run ended with {} ({}): {}", answer.kind(), answer.label(), costOf(run));
     }
 
     private void fail(Run run, RuntimeException problem) {

@@ -31,7 +31,7 @@ class DayFinderTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"latte", "31 Azar 1405", "1405-13-01", "45 December", "3 espressos"})
+    @ValueSource(strings = {"mouse", "31 Azar 1405", "1405-13-01", "45 December", "3 keyboards"})
     void findsNothingInOtherTexts(String text) {
         assertThat(DayFinder.find(text, business, TODAY)).isEmpty();
     }

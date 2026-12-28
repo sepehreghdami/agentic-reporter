@@ -24,12 +24,12 @@ class LoginIT {
 
     @Test
     void acceptsATokenOfTheDevelopmentLogin() {
-        assertThat(http.get().uri("/api/v1/anything").header(HttpHeaders.AUTHORIZATION, "Bearer " + token("restaurant-two-owner"))).hasStatus(404);
+        assertThat(http.get().uri("/api/v1/anything").header(HttpHeaders.AUTHORIZATION, "Bearer " + token("gadget-shop-owner"))).hasStatus(404);
     }
 
     @Test
     void letsOnlyOurStaffSeeTheAdminPages() {
-        assertThat(http.get().uri("/api/v1/admin/anything").header(HttpHeaders.AUTHORIZATION, "Bearer " + token("restaurant-two-owner"))).hasStatus(403);
+        assertThat(http.get().uri("/api/v1/admin/anything").header(HttpHeaders.AUTHORIZATION, "Bearer " + token("gadget-shop-owner"))).hasStatus(403);
         assertThat(http.get().uri("/api/v1/admin/anything").header(HttpHeaders.AUTHORIZATION, "Bearer " + token("staff"))).hasStatus(404);
     }
 

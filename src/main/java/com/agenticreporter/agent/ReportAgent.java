@@ -24,8 +24,21 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The assistant: one model with a guide, a list of tools and a loop around it (DESIGN.md, section 6). Spring AI runs the loop.
- * This class prepares it and decides whether the text at its end may go to the owner.
+ * The assistant: one model with a guide, a list of tools and a loop around it (docs/ARCHITECTURE.md, "The agent loop").
+ * This class prepares the loop and decides whether the text at its end may go to the owner. The way of one question:
+ * <ol>
+ *   <li><b>Context.</b> {@link Guide} (rules, views and definitions, the same for all businesses) and {@link Briefing} (this
+ *       business, its names, the dates that "yesterday" or "last month" mean) become two system messages. The last
+ *       exchanges of the conversation follow, then the question.</li>
+ *   <li><b>Tools.</b> {@link ToolSet} gives only the tools that this user may use. A tool that is not allowed is not on the
+ *       list, instead of being refused later.</li>
+ *   <li><b>Loop.</b> Spring AI calls the model, runs the tools that it asks for, adds their results and calls it again, until
+ *       the model writes a text. {@link BudgetAdvisor} sits inside the loop and counts every call of the model.
+ *       {@link ToolGate} stands before every tool: budget, log, progress, stored results, errors that the model can read.</li>
+ *   <li><b>Check.</b> {@link NumberCheck} looks for numbers that stand in no result, {@link LanguageCheck} for an answer in
+ *       other letters than the question. If one of them finds something, the model gets one second chance. After that the
+ *       owner sees only the tables.</li>
+ * </ol>
  */
 @Service
 public class ReportAgent {

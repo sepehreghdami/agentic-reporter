@@ -28,7 +28,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The most common questions without a model (DESIGN.md, section 14.1): Java finds the dates, calls the report and fills in a
+ * The most common questions without a model (docs/ARCHITECTURE.md, "Quick questions"): Java finds the dates, calls the report and fills in a
  * prepared sentence. Only exactly the same words count, because "sales yesterday in North" is another question.
  */
 @Component

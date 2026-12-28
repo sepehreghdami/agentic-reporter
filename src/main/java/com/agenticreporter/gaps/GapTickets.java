@@ -8,7 +8,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** Collects what the assistant could not do well. A gap has one ticket, however often it occurs (DESIGN.md, section 12.3). */
+/** Collects what the assistant could not do well. A gap has one ticket, however often it occurs (docs/ARCHITECTURE.md, "Gap tickets"). */
 @Repository
 public class GapTickets {
 

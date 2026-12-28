@@ -46,6 +46,16 @@ spring:
         model: claude-sonnet-5-6
         max-tokens: 8000
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, metrics                # metrics only for our own staff, see SecurityConfiguration
+
+logging:
+  pattern:
+    correlation: "%replace(run=%X{run} ){'^run= $', ''}"     # while a question is answered, every line carries the id of its run
+
 reporter:
   reports-database:                             # business data, read only, behind the access lock
     url: ${REPORTS_DB_URL:${spring.datasource.url}}        # may be a replica

@@ -30,7 +30,7 @@ import java.util.UUID;
 
 /**
  * Shows an earlier answer again if nobody could tell the difference: the same question with the same rights, about the same
- * days, from the same data (DESIGN.md, section 14.2).
+ * days, from the same data (docs/ARCHITECTURE.md, "Stored answers").
  */
 @Component
 class StoredAnswers {

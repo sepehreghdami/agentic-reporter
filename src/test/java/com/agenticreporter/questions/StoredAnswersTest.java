@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class StoredAnswersTest {
 
-    private static final BusinessProfile BUSINESS = new BusinessProfile(2, "Restaurant Two", "thousand toman", ZoneId.of("Asia/Tehran"), Locale.ENGLISH,
+    private static final BusinessProfile BUSINESS = new BusinessProfile(2, "Gadget Shop", "euro", ZoneId.of("Europe/Berlin"), Locale.ENGLISH,
             CalendarSystem.GREGORIAN, DayOfWeek.MONDAY, LocalTime.of(3, 0), 800);
 
     @ParameterizedTest(name = "{4}: {0}, period {1} to {2}, asked again on {3}")

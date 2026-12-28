@@ -13,22 +13,34 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 
 @Configuration(proxyBeanMethods = false)
 @Profile("dev")
 class DevLoginConfiguration {
 
+    private static final int KEY_BYTES = 32;
+    private static final String ALGORITHM = "HmacSHA256";
+
+    /** One key for signing and for checking. */
     @Bean
-    JwtDecoder jwtDecoder(DevLoginProperties properties) {
-        return NimbusJwtDecoder.withSecretKey(key(properties)).macAlgorithm(MacAlgorithm.HS256).build();
+    SecretKey devLoginKey(DevLoginProperties properties) {
+        return new SecretKeySpec(properties.key().isBlank() ? randomKey() : properties.key().getBytes(StandardCharsets.UTF_8), ALGORITHM);
     }
 
     @Bean
-    JwtEncoder jwtEncoder(DevLoginProperties properties) {
-        return new NimbusJwtEncoder(new ImmutableSecret<>(key(properties)));
+    JwtDecoder jwtDecoder(SecretKey devLoginKey) {
+        return NimbusJwtDecoder.withSecretKey(devLoginKey).macAlgorithm(MacAlgorithm.HS256).build();
     }
 
-    private static SecretKey key(DevLoginProperties properties) {
-        return new SecretKeySpec(properties.key().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+    @Bean
+    JwtEncoder jwtEncoder(SecretKey devLoginKey) {
+        return new NimbusJwtEncoder(new ImmutableSecret<>(devLoginKey));
+    }
+
+    private static byte[] randomKey() {
+        byte[] key = new byte[KEY_BYTES];
+        new SecureRandom().nextBytes(key);
+        return key;
     }
 }

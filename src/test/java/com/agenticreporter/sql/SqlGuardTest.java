@@ -1,6 +1,6 @@
 package com.agenticreporter.sql;
 
-import com.agenticreporter.pack.restaurant.assistant.RestaurantViews;
+import com.agenticreporter.pack.shop.assistant.ShopViews;
 import com.agenticreporter.reports.ReportError;
 import com.agenticreporter.reports.ReportException;
 import com.agenticreporter.sql.CheckedQuery.NameCondition;
@@ -20,12 +20,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SqlGuardTest {
 
-    private final SqlGuard guard = new SqlGuard(new RestaurantViews().viewCatalog());
+    private final SqlGuard guard = new SqlGuard(new ShopViews().viewCatalog());
 
     /** All queries that a real model has written in the trials: 330 good ones, then two with a second statement. */
     @Test
     void judgesTheRecordedQueriesCorrectly() throws IOException {
-        List<String> queries = List.of(Files.readString(Path.of("docs/lab/recorded_queries.sql")).split("(?m)^-- .*\\R")).stream()
+        List<String> queries = List.of(Files.readString(Path.of("src/test/resources/sql/recorded_queries.sql")).split("(?m)^-- .*\\R")).stream()
                 .map(String::strip).filter(query -> !query.isEmpty()).map(query -> query.replaceFirst(";$", "")).toList();
         List<String> refused = new ArrayList<>();
         for (String query : queries) {

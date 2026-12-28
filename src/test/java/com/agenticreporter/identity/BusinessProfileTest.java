@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class BusinessProfileTest {
 
-    private static final BusinessProfile BUSINESS = new BusinessProfile(1, "Grill", "toman", ZoneId.of("Asia/Tehran"), Locale.of("fa"),
+    private static final BusinessProfile BUSINESS = new BusinessProfile(1, "Night shop", "toman", ZoneId.of("Asia/Tehran"), Locale.of("fa"),
             CalendarSystem.PERSIAN, DayOfWeek.SATURDAY, LocalTime.of(4, 0), 800);
 
     @ParameterizedTest

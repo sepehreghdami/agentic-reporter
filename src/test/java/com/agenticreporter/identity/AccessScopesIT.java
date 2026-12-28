@@ -20,9 +20,9 @@ class AccessScopesIT {
 
     @Test
     void anOwnerSeesEveryBranchAndTheCosts() {
-        AccessScope scope = accessScopes.of("restaurant-two-owner");
+        AccessScope scope = accessScopes.of("gadget-shop-owner");
 
-        assertThat(scope.business().name()).isEqualTo("رستوران دو");
+        assertThat(scope.business().name()).isEqualTo("Gadget Shop");
         assertThat(scope.business().calendar()).isEqualTo(GREGORIAN);
         assertThat(scope.branches()).isEqualTo(VisibleBranches.everyBranch());
         assertThat(scope.seesCosts()).isTrue();
@@ -31,7 +31,7 @@ class AccessScopesIT {
 
     @Test
     void aManagerSeesTheOwnBranchAndNoCosts() {
-        AccessScope scope = accessScopes.of("restaurant-two-central");
+        AccessScope scope = accessScopes.of("gadget-shop-central");
 
         assertThat(scope.branches().ids()).containsExactly(3L);
         assertThat(scope.branches().all()).isFalse();
@@ -40,7 +40,7 @@ class AccessScopesIT {
 
     @Test
     void nobodyElseGetsAScope() {
-        TestDatabase.as("erp_app").sql("""
+        TestDatabase.as("shop_app").sql("""
                 INSERT INTO app_user (id, tenant_id, login, role, active) VALUES (801, 1, 'inactive-owner', 'OWNER', false), (802, 1, 'manager-without-branch', 'MANAGER', true)
                 ON CONFLICT DO NOTHING""").update();
 

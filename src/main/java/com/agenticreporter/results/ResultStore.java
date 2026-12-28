@@ -23,7 +23,7 @@ import java.util.UUID;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
-/** Keeps the complete results of a run, so that an answer can show a table of any length (DESIGN.md, section 10.2). */
+/** Keeps the complete results of a run, so that an answer can show a table of any length (docs/ARCHITECTURE.md, "Results"). */
 @Repository
 public class ResultStore {
 

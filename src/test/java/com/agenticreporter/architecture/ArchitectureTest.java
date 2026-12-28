@@ -10,7 +10,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
-/** The rules of DESIGN.md, section 5.1, as tests. */
+/** The rules of docs/ARCHITECTURE.md, "The parts", as tests. */
 @AnalyzeClasses(packages = "com.agenticreporter", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
 
@@ -18,11 +18,11 @@ class ArchitectureTest {
     static final ArchRule dependencies_come_through_the_constructor = GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION;
 
     @ArchTest
-    static final ArchRule the_core_knows_no_restaurants = noClasses().that().resideOutsideOfPackage("..pack..")
+    static final ArchRule the_core_knows_no_shops = noClasses().that().resideOutsideOfPackage("..pack..")
             .should().dependOnClassesThat().resideInAPackage("..pack..");
 
     @ArchTest
-    static final ArchRule reports_and_data_know_no_model = noClasses().that().resideInAnyPackage("..identity..", "..calendar..", "..data..", "..reports..", "..pack.restaurant.report..")
+    static final ArchRule reports_and_data_know_no_model = noClasses().that().resideInAnyPackage("..identity..", "..calendar..", "..data..", "..reports..", "..pack.shop.report..")
             .should().dependOnClassesThat().resideInAnyPackage("org.springframework.ai..", "..agent..");
 
     @ArchTest

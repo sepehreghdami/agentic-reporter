@@ -252,7 +252,7 @@ async function open() {
     await loadConversations();
 }
 
-/** Only in development: the choice of a mock user takes the place of the login of the ERP. */
+/** Only in development: the choice of a sample user takes the place of the login of the shop system. */
 async function chooseUser() {
     const users = await api.devUsers();
     const select = byId('user');

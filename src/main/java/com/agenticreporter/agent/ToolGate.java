@@ -2,6 +2,7 @@ package com.agenticreporter.agent;
 
 import com.agenticreporter.conversation.RunSteps;
 import com.agenticreporter.reports.ColumnKind;
+import com.agenticreporter.reports.Label;
 import com.agenticreporter.reports.QueryResult;
 import com.agenticreporter.reports.ReportError;
 import com.agenticreporter.reports.ReportException;
@@ -28,6 +29,8 @@ import java.util.stream.Collectors;
 /**
  * Every call of a tool goes through here, so the budget, the log, the progress of the owner and the storing of results
  * exist only once. The gate never throws because of a tool: the model gets a result or an error that it can understand.
+ * That error is what makes the loop correct itself: "There is no parameter product. The parameters are: ..." comes back as
+ * the result of the call, and the model tries again with its next step.
  */
 @Component
 class ToolGate {
@@ -68,6 +71,7 @@ class ToolGate {
             steps.begin(run.id(), step, tool, null, json.writeValueAsString(Map.of("unreadable", written)));
             return fail(run, step, begin, "INVALID_INPUT", explain(e));
         }
+        log.debug("Step {}: {}", step, tool);
         steps.begin(run.id(), step, tool, input.purpose(), written);
         try {
             ToolOutput output = work.run(input, run);
@@ -94,6 +98,7 @@ class ToolGate {
     }
 
     private String succeed(Run run, int step, long begin, String purpose, ToolOutput output) {
+        log.debug("Step {}: done in {} ms", step, millisSince(begin));
         Object reply = switch (output) {
             case ToolOutput.Reply(Map<String, Object> content) -> {
                 steps.succeed(run.id(), step, null, null, null, millisSince(begin));
@@ -113,6 +118,9 @@ class ToolGate {
                 view.notes().forEach(run.evidence()::addText);
                 figures.periods().forEach(used -> run.evidence().addKnown(used.period().days()));
                 run.addPeriods(figures.periods());
+                if (figures.result().label() == Label.CERTIFIED && figures.periods().isEmpty()) {
+                    run.markDisturbed();                                            // nobody could tell when this figure changes, so the answer is not used again
+                }
                 keep(run, step, begin, stored, figures.executed());
                 yield view;
             }
@@ -147,6 +155,7 @@ class ToolGate {
     }
 
     private String fail(Run run, int step, long begin, String code, String message) {
+        log.info("Step {}: the model gets the error {}: {}", step, code, message);
         steps.fail(run.id(), step, code, millisSince(begin));
         run.evidence().addText(message);
         return error(code, message);

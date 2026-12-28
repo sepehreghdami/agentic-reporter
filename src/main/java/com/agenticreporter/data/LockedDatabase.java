@@ -15,7 +15,7 @@ import java.util.List;
 
 /**
  * The only way to business data. Every query runs in its own read-only transaction with the access card of the user, and
- * PostgreSQL shows only the rows that fit the card (DESIGN.md, section 9). Ready-made reports and the queries of the model
+ * PostgreSQL shows only the rows that fit the card (docs/ARCHITECTURE.md, "The lock"). Ready-made reports and the queries of the model
  * both come through here.
  */
 public class LockedDatabase {

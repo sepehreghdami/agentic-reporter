@@ -68,22 +68,22 @@ CREATE POLICY own_branches ON branch USING (
 DO $$
 DECLARE t text;
 BEGIN
-    FOREACH t IN ARRAY ARRAY['user_branch_access', 'menu_category', 'product', 'employee', 'name_alias', 'customer',
-                             'sales_order', 'order_item', 'payment', 'refund'] LOOP
+    FOREACH t IN ARRAY ARRAY['user_branch_access', 'category', 'product', 'employee', 'name_alias', 'customer',
+                             'sales_order', 'order_item', 'transaction'] LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
         EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
         EXECUTE format('CREATE POLICY own_business ON %I USING (tenant_id = (SELECT current_tenant()))', t);
     END LOOP;
 
-    -- The ERP writes the business data with its own user. A second rule allows this user every row.
-    FOREACH t IN ARRAY ARRAY['tenant', 'branch', 'user_branch_access', 'menu_category', 'product', 'employee', 'name_alias', 'customer',
-                             'sales_order', 'order_item', 'payment', 'refund'] LOOP
-        EXECUTE format('CREATE POLICY erp_all ON %I TO erp_app USING (true)', t);
-        EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO erp_app', t);
+    -- The shop system writes the business data with its own user. A second rule allows this user every row.
+    FOREACH t IN ARRAY ARRAY['tenant', 'branch', 'user_branch_access', 'category', 'product', 'employee', 'name_alias', 'customer',
+                             'sales_order', 'order_item', 'transaction'] LOOP
+        EXECUTE format('CREATE POLICY shop_all ON %I TO shop_app USING (true)', t);
+        EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO shop_app', t);
     END LOOP;
 END $$;
-GRANT SELECT, INSERT, UPDATE, DELETE ON app_user TO erp_app;
-GRANT SELECT ON calendar_day TO erp_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON app_user TO shop_app;
+GRANT SELECT ON calendar_day TO shop_app;
 
 -- The application finds the user, the business and the branches before a card exists.
 CREATE POLICY app_reads ON tenant             FOR SELECT TO reporter_app USING (true);

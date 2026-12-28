@@ -4,7 +4,7 @@ import com.agenticreporter.identity.BusinessProfile;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** Decides whether the model may write queries for a business (DESIGN.md, section 8.5). */
+/** Decides whether the model may write queries for a business (docs/ARCHITECTURE.md, "The SQL switch"). */
 @Component
 public class SqlSwitch {
 

@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.Instant;
 import java.util.List;
 
-/** Takes the place of the login of the ERP, so that the system can be tried without it. There is no password. */
+/** Takes the place of the login of the shop system, so that the system can be tried without it. There is no password. */
 @RestController
 @RequestMapping("/api/v1/dev")
 @Profile("dev")

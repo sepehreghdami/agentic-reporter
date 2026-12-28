@@ -45,7 +45,7 @@ class AdminControllerIT {
 
     @Test
     void showsWhatIsMissingAndWhatWasBad() {
-        AccessScope owner = accessScopes.of("two-ovens-owner");
+        AccessScope owner = accessScopes.of("twin-outlets-owner");
         UUID run = runs.start(new NewRun(conversations.open(owner), owner.business().id(), owner.userId(), null, "How much flour is left?", "{}", "test", "scripted"));
         long ticket = tickets.record(GapKind.MISSING_DATA, "admin_test", "Missing data: admin_test", "inventory", run);
         runs.finish(run, new RunOutcome(AnswerKind.MESSAGE, null, "I do not know", "{}", null, null), RunCost.NONE);
@@ -64,7 +64,7 @@ class AdminControllerIT {
     @Test
     void isClosedForOwners() {
         for (String path : new String[]{"/gaps", "/runs"}) {
-            assertThat(http.get().uri("/api/v1/admin" + path).with(jwt().jwt(token -> token.subject("two-ovens-owner")))).hasStatus(403);
+            assertThat(http.get().uri("/api/v1/admin" + path).with(jwt().jwt(token -> token.subject("twin-outlets-owner")))).hasStatus(403);
         }
     }
 }
