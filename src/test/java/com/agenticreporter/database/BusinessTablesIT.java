@@ -20,26 +20,26 @@ class BusinessTablesIT {
 
     private static final String FOREIGN_KEY = "23503", CHECK = "23514";
 
-    private Connection erp;
+    private Connection shopSystem;
 
     @BeforeEach
     void twoSmallBusinesses() throws SQLException {
-        erp = TestDatabase.connect("erp_app");
-        erp.setAutoCommit(false);
+        shopSystem = TestDatabase.connect("shop_app");
+        shopSystem.setAutoCommit(false);
         run("""
                 INSERT INTO tenant (id, name, amount_unit, time_zone, locale) VALUES (901, 'A', 'euro', 'UTC', 'en-GB'), (902, 'B', 'euro', 'UTC', 'en-GB');
-                INSERT INTO branch (id, tenant_id, name, kind, time_zone) VALUES (901, 901, 'A', 'CAFE', 'UTC'), (902, 902, 'B', 'CAFE', 'UTC');
-                INSERT INTO menu_category (id, tenant_id, name) VALUES (901, 901, 'Drinks'), (902, 902, 'Drinks');
+                INSERT INTO branch (id, tenant_id, name, kind, time_zone) VALUES (901, 901, 'A', 'STORE', 'UTC'), (902, 902, 'B', 'STORE', 'UTC');
+                INSERT INTO category (id, tenant_id, name) VALUES (901, 901, 'Drinks'), (902, 902, 'Drinks');
                 INSERT INTO product (id, tenant_id, category_id, name, price, unit_cost) VALUES (901, 901, 901, 'Tea', 3, 1), (902, 902, 902, 'Tea', 3, 1);
-                INSERT INTO sales_order (id, tenant_id, branch_id, business_date, opened_at, closed_at, channel, status)
-                VALUES (901, 901, 901, '2026-12-21', '2026-12-21 10:00Z', '2026-12-21 10:30Z', 'DINE_IN', 'CLOSED');
+                INSERT INTO sales_order (id, tenant_id, branch_id, business_date, placed_at, completed_at, channel, status)
+                VALUES (901, 901, 901, '2026-12-21', '2026-12-21 10:00Z', '2026-12-21 10:30Z', 'IN_STORE', 'COMPLETED');
                 """);
     }
 
     @AfterEach
     void forget() throws SQLException {
-        erp.rollback();
-        erp.close();
+        shopSystem.rollback();
+        shopSystem.close();
     }
 
     @Test
@@ -54,8 +54,8 @@ class BusinessTablesIT {
     }
 
     @Test
-    void aClosedOrderNeedsAClosingTime() {
-        assertRefused("UPDATE sales_order SET closed_at = NULL WHERE id = 901", CHECK);
+    void aCompletedOrderNeedsATimeOfCompletion() {
+        assertRefused("UPDATE sales_order SET completed_at = NULL WHERE id = 901", CHECK);
     }
 
     @Test
@@ -82,7 +82,7 @@ class BusinessTablesIT {
     }
 
     private void run(String sql) throws SQLException {
-        try (Statement statement = erp.createStatement()) {
+        try (Statement statement = shopSystem.createStatement()) {
             statement.execute(sql);
         }
     }

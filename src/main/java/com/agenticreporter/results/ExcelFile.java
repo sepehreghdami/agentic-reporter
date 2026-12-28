@@ -27,7 +27,7 @@ public final class ExcelFile {
     private ExcelFile() {
     }
 
-    /** @param valueTitles what the owner reads instead of values such as DINE_IN */
+    /** @param valueTitles what the owner reads instead of values such as IN_STORE */
     public static void write(StoredResult result, BusinessProfile business, Map<String, String> valueTitles, OutputStream out) throws IOException {
         try (SXSSFWorkbook workbook = new SXSSFWorkbook(ROWS_IN_MEMORY)) {
             SXSSFSheet sheet = workbook.createSheet(result.id());

@@ -8,6 +8,8 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -41,9 +43,9 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 @IntegrationTest
 class QuestionsIT {
 
-    private static final String OWNER = "restaurant-two-owner";
-    private static final String MANAGER = "restaurant-two-central";
-    private static final String STRANGER = "green-bowl-owner";
+    private static final String OWNER = "gadget-shop-owner";
+    private static final String MANAGER = "gadget-shop-central";
+    private static final String STRANGER = "green-basket-owner";
     private static final String NOVEMBER = "{\"purpose\": \"Sales in November\", \"from\": \"2026-11-01\", \"to\": \"2026-11-30\"}";
     private static final ScriptedModel.Turn TELLS_SALES = says(result -> "Sales were " + result.get("data").get(0).get(0).asString() + ".");
 
@@ -147,7 +149,7 @@ class QuestionsIT {
         assertThat(body(get(OWNER, path + "/steps")).get(0).get("tool").asString()).isEqualTo("list_orders");
         try (XSSFWorkbook excel = new XSSFWorkbook(new ByteArrayInputStream(get(OWNER, path + "/results/r1.xlsx").getResponse().getContentAsByteArray()))) {
             assertThat(excel.getSheetAt(0).getLastRowNum()).isEqualTo(last.get("totalRows").asInt());
-            assertThat(excel.getSheetAt(0).isRightToLeft()).isTrue();
+            assertThat(excel.getSheetAt(0).isRightToLeft()).isFalse();
         }
 
         for (String foreign : List.of("", "/events", "/steps", "/results/r1", "/results/r1.xlsx")) {
@@ -159,6 +161,17 @@ class QuestionsIT {
         assertThat(post(OWNER, path + "/feedback", Map.of("rating", 1, "comment", "Good"))).hasStatus(204);
         assertThat(get(STRANGER, "/conversations/" + run.get("conversationId").asString())).hasStatus(404);
         assertThat(post(STRANGER, "/questions", Map.of("text", "And?", "conversationId", run.get("conversationId").asString()))).hasStatus(404);
+    }
+
+    @Test
+    void writesAnExcelFileFromRightToLeftForAPersianShop() throws IOException {
+        model.plays(calls("get_sales", NOVEMBER), says("{{table:r1}}"));
+        JsonNode run = finished("bookshop-one-owner", ask("bookshop-one-owner", "فروش نوامبر"));
+
+        try (XSSFWorkbook excel = new XSSFWorkbook(new ByteArrayInputStream(
+                get("bookshop-one-owner", "/runs/" + run.get("runId").asString() + "/results/r1.xlsx").getResponse().getContentAsByteArray()))) {
+            assertThat(excel.getSheetAt(0).isRightToLeft()).isTrue();
+        }
     }
 
     @Test
@@ -178,7 +191,7 @@ class QuestionsIT {
             JsonNode run = finished(OWNER, ask(OWNER, "Question " + i));
             assertThat(run.get("status").asString()).isEqualTo("FAILED");
             assertThat(run.get("reason").asString()).isEqualTo("MODEL_UNAVAILABLE");
-            assertThat(run.get("message").asString()).contains("دستیار");
+            assertThat(run.get("message").asString()).contains("assistant");
         }
 
         MvcTestResult refused = tryToAsk(OWNER, "One more");
@@ -253,14 +266,14 @@ class QuestionsIT {
     @Test
     void stopsAtTheDailyLimitButNotForQuickQuestions() {
         admin.sql("""
-                WITH c AS (INSERT INTO conversation (tenant_id, user_id) SELECT tenant_id, id FROM app_user WHERE login = 'night-grill-owner' RETURNING *)
+                WITH c AS (INSERT INTO conversation (tenant_id, user_id) SELECT tenant_id, id FROM app_user WHERE login = 'night-shop-owner' RETURNING *)
                 INSERT INTO run (conversation_id, tenant_id, user_id, question, access, status, model) SELECT id, tenant_id, user_id, 'x', '{}', 'DONE', 'm' FROM c, generate_series(1, 200)""").update();
         try {
-            MvcTestResult refused = tryToAsk("night-grill-owner", "How are things?");
+            MvcTestResult refused = tryToAsk("night-shop-owner", "How are things?");
             assertThat(refused).hasStatus(429).bodyJson().extractingPath("$.code").isEqualTo("DAILY_LIMIT");
             assertThat(refused).bodyJson().extractingPath("$.detail").asString().contains("سهم سؤال‌های امروز");
             assertThat(refused).bodyJson().extractingPath("$.retryAt").asString().contains("T00:00");
-            assertThat(tryToAsk("night-grill-owner", "فروش دیروز")).hasStatus(202);
+            assertThat(tryToAsk("night-shop-owner", "فروش دیروز")).hasStatus(202);
         } finally {
             admin.sql("DELETE FROM run WHERE question = 'x'").update();
         }
@@ -272,10 +285,10 @@ class QuestionsIT {
     void answersQuickQuestionsWithoutAModel() {
         model.plays();
         JsonNode buttons = body(get(OWNER, "/quick-questions"));
-        assertThat(buttons.size()).isEqualTo(9);
-        assertThat(body(get(MANAGER, "/quick-questions")).size()).as("without the one about margins").isEqualTo(8);
+        assertThat(buttons.size()).isEqualTo(10);
+        assertThat(body(get(MANAGER, "/quick-questions")).size()).as("without the one about margins").isEqualTo(9);
 
-        for (String login : List.of(OWNER, "cafe-one-owner", STRANGER)) {
+        for (String login : List.of(OWNER, "bookshop-one-owner", STRANGER)) {
             for (JsonNode button : body(get(login, "/quick-questions"))) {
                 JsonNode run = finished(login, ask(login, button.get("label").asString()));
                 assertThat(run.get("status").asString()).as(button.get("label").asString()).isEqualTo("DONE");
@@ -283,9 +296,20 @@ class QuestionsIT {
                 assertThat(text(run)).doesNotContain("{", "null");
             }
         }
-        assertThat(text(finished(OWNER, ask(OWNER, "How much did we sell yesterday?")))).startsWith("Sales yesterday (Monday 21 December) were **").contains("thousand toman", "%");
-        assertThat(text(finished(OWNER, ask(OWNER, "دیروز چقدر فروختیم؟")))).startsWith("فروش دیروز (دوشنبه ۲۱ دسامبر) **").contains("هزار تومان", "٪");
-        assertThat(text(finished("cafe-one-owner", ask("cafe-one-owner", "فروش دیروز")))).startsWith("فروش دیروز (دوشنبه ۳۰ آذر) **");
+        assertThat(text(finished(OWNER, ask(OWNER, "How much did we sell yesterday?")))).startsWith("Sales yesterday (Monday 21 December) were **").contains("euro", "%");
+        assertThat(text(finished(OWNER, ask(OWNER, "دیروز چقدر فروختیم؟")))).startsWith("فروش دیروز (دوشنبه ۲۱ دسامبر) **").contains("یورو", "٪");
+        assertThat(text(finished("bookshop-one-owner", ask("bookshop-one-owner", "فروش دیروز")))).startsWith("فروش دیروز (دوشنبه ۳۰ آذر) **");
+        assertThat(model.prompts()).isEmpty();
+    }
+
+    /** README.md and README.fa.md promise that these questions work without a key. */
+    @ParameterizedTest
+    @CsvSource({OWNER + ", What were the top 3 selling products last month?", OWNER + ", How much did we sell last week?",
+            "bookshop-one-owner, سه محصول پرفروش ماه گذشته کدام بودند؟", "bookshop-one-owner, دیروز چقدر فروختیم؟", "bookshop-one-owner, هفته گذشته چقدر فروختیم؟"})
+    void answersTheQuestionsOfTheReadmeWithoutAModel(String login, String question) {
+        model.plays();
+
+        assertThat(finished(login, ask(login, question)).at("/answer/label").asString()).isEqualTo("CERTIFIED");
         assertThat(model.prompts()).isEmpty();
     }
 
@@ -318,7 +342,7 @@ class QuestionsIT {
 
     @Test
     void tellsThePageAboutTheBusiness() {
-        assertThat(get("cafe-one-owner", "/me")).bodyJson().extractingPath("$.calendar").isEqualTo("PERSIAN");
-        assertThat(get("cafe-one-owner", "/me")).bodyJson().extractingPath("$.locale").isEqualTo("fa-IR");
+        assertThat(get("bookshop-one-owner", "/me")).bodyJson().extractingPath("$.calendar").isEqualTo("PERSIAN");
+        assertThat(get("bookshop-one-owner", "/me")).bodyJson().extractingPath("$.locale").isEqualTo("fa-IR");
     }
 }

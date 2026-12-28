@@ -69,6 +69,7 @@ class Questions {
 
     /** @throws RequestRefused if a limit is reached */
     StartedRun ask(Question question) {
+        //prevents the same run from running again
         Optional<StartedRun> known = knownRun(question);
         if (known.isPresent()) {
             return known.get();

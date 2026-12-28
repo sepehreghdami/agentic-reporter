@@ -34,6 +34,6 @@ public interface BusinessPack {
     /** The title of a column in the language of the owner. */
     String columnTitle(String column, Locale locale);
 
-    /** What the owner reads in a table instead of values such as DINE_IN. */
+    /** What the owner reads in a table instead of values such as IN_STORE. */
     Map<String, String> valueTitles(Locale locale);
 }

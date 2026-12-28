@@ -12,7 +12,7 @@ class LanguageCheckTest {
             Why did sales drop last week?      | فروش هفته‌ی گذشته ۲۰٫۴٪ کم شد. افت بیشتر در شعبه‌ی شمال بود. | false
             چرا فروش هفته‌ی گذشته کم شد؟       | Sales went down by 20.4%, mostly in North.                   | false
             Why did sales drop last week?      | Sales went down by 20.4%, mostly in شمال.                    | true
-            What sells best?                   | Best are سیب‌زمینی سرخ‌کرده and سالاد سزار.                  | true
+            What sells best?                   | Best are کارت حافظه and هدفون نویزگیر.                       | true
             چرا فروش هفته‌ی گذشته کم شد؟       | فروش ۲۰٫۴٪ کم شد. Excel هم هست.                              | true
             SQL?                               | بله، می‌توانم گزارش بسازم.                                   | true
             Why did sales drop last week?      | {{table:r1}}                                                 | true

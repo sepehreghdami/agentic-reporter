@@ -15,7 +15,7 @@ import java.util.Map;
 @RestController
 class MeController {
 
-    /** @param valueTitles what the owner reads instead of values such as DINE_IN */
+    /** @param valueTitles what the owner reads instead of values such as IN_STORE */
     record Me(String business, String locale, CalendarSystem calendar, String amountUnit, boolean seesCosts, Map<String, String> valueTitles) {
     }
 

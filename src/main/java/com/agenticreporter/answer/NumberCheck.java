@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Compares the numbers in an answer with the results of the question (DESIGN.md, section 10.3). A wrong number is worse
+ * Compares the numbers in an answer with the results of the question (docs/ARCHITECTURE.md, "The number check"). A wrong number is worse
  * than no answer. The check proves where a number comes from, not that it means what the sentence says.
  */
 public final class NumberCheck {

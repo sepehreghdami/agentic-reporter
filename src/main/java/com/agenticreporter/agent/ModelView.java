@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** What the model sees of a stored result: its size, its columns, the first rows and the notes (DESIGN.md, section 6.3). */
+/** What the model sees of a stored result: its size, its columns, the first rows and the notes (docs/ARCHITECTURE.md, "Results"). */
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 record ModelView(String resultId, String label, int rows, List<String> columns, List<List<Object>> data, String notShown, List<String> notes) {

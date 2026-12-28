@@ -23,14 +23,14 @@ import static com.agenticreporter.support.TwoBusinesses.EAST_MANAGER;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Attacks on the access lock (DESIGN.md, section 9.5). Everything goes directly to PostgreSQL, without the checks in
+ * Attacks on the access lock (docs/ARCHITECTURE.md, "The lock"). Everything goes directly to PostgreSQL, without the checks in
  * Java: the database has to hold alone.
  */
 @IntegrationTest
 class AccessLockIT {
 
     private static final String DENIED = "42501", READ_ONLY = "25006", STOPPED = "57014", SYNTAX = "42601", NOT_ONE_QUERY = "42P11",
-            UNSUPPORTED = "0A000", OUT_OF_MEMORY = "53200", TOO_MUCH_SPACE = "53400";
+            UNSUPPORTED = "0A000", OUT_OF_MEMORY = "53200", TOO_MUCH_SPACE = "53400", UNKNOWN_COLUMN = "42703";
     private static final String NOTHING = "no rows";
     private static final String PER_BRANCH = "SELECT branch, count(*) FROM ai.orders GROUP BY branch ORDER BY branch";
 
@@ -58,7 +58,7 @@ class AccessLockIT {
         }
 
         @ParameterizedTest
-        @CsvSource({"order_items, 5, 3", "payments, 5, 3", "changes, 15, 10"})
+        @CsvSource({"order_items, 5, 3", "transactions, 5, 3", "customers, 3, 2", "changes, 15, 10"})
         void countsForEveryView(String view, String ofTheOwner, String ofTheManager) throws SQLException {
             String count = "SELECT count(*) FROM ai." + view;
             assertThat(ask("reporter_ai", card(ALPHA_OWNER), count)).isEqualTo(ofTheOwner);
@@ -118,7 +118,7 @@ class AccessLockIT {
     class TheUserForReports {
 
         @ParameterizedTest
-        @ValueSource(strings = {"sales_order", "order_item", "payment", "refund", "product", "employee", "customer", "tenant", "branch", "app_user"})
+        @ValueSource(strings = {"sales_order", "order_item", "transaction", "product", "employee", "customer", "tenant", "branch", "app_user"})
         void cannotReadATable(String table) throws SQLException {
             assertRefused(DENIED, "SELECT count(*) FROM public." + table);
         }
@@ -172,6 +172,14 @@ class AccessLockIT {
                 "42501 | SET temp_file_limit = -1"})
         void gainsNothingFromAHiddenCommit(String expected, String afterCommit) throws SQLException {
             assertThat(ask("reporter_ai", card(ALPHA_OWNER), "SELECT 1; COMMIT; " + afterCommit)).isEqualTo(expected);
+        }
+
+        /** The view has the customers, but not who they are. */
+        @ParameterizedTest
+        @ValueSource(strings = {"full_name", "email"})
+        void cannotReadPersonalData(String column) throws SQLException {
+            assertThat(ask("reporter_ai", card(ALPHA_OWNER), "SELECT city, count(*) FROM ai.customers GROUP BY city ORDER BY city")).isEqualTo("Oslo,1 / Rome,2");
+            assertRefused(UNKNOWN_COLUMN, "SELECT " + column + " FROM ai.customers");
         }
 
         private void assertRefused(String code, String sql) throws SQLException {
@@ -255,8 +263,8 @@ class AccessLockIT {
         }
 
         @Test
-        void ofTheErpGetsNoCard() throws SQLException {
-            assertThat(ask("erp_app", null, "SELECT card.issue('101:*:2024-10-13')")).isEqualTo(DENIED);
+        void ofTheShopSystemGetsNoCard() throws SQLException {
+            assertThat(ask("shop_app", null, "SELECT card.issue('101:*:2024-10-13')")).isEqualTo(DENIED);
         }
 
         @Test

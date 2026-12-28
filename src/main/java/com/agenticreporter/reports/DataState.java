@@ -7,8 +7,8 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * A small fingerprint of the data of a period. It differs as soon as an order, a payment or a refund of these days, or any
- * name, is added or changed. So a stored answer is used again only while its data is the same (DESIGN.md, section 14.2).
+ * A small fingerprint of the data of a period. It differs as soon as an order or a transaction of these days, or any
+ * name, is added or changed. So a stored answer is used again only while its data is the same (docs/ARCHITECTURE.md, "Stored answers").
  */
 @Component
 public class DataState {

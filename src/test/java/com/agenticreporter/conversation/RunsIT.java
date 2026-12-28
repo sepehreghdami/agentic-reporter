@@ -38,8 +38,8 @@ class RunsIT {
 
     @BeforeEach
     void start() {
-        owner = accessScopes.of("night-grill-owner");
-        stranger = accessScopes.of("restaurant-two-owner");
+        owner = accessScopes.of("night-shop-owner");
+        stranger = accessScopes.of("gadget-shop-owner");
         conversation = conversations.open(owner);
         run = start("key-" + UUID.randomUUID());
     }

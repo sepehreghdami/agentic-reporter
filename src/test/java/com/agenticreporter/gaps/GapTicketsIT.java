@@ -36,10 +36,10 @@ class GapTicketsIT {
 
     @Test
     void countsEveryQuestionOnce() {
-        UUID run = endedRun("green-bowl-owner");
+        UUID run = endedRun("green-basket-owner");
         long ticket = tickets.record(GapKind.MISSING_DATA, "test_topic", "Missing data: test_topic", "inventory", run);
         assertThat(tickets.record(GapKind.MISSING_DATA, "test_topic", "Missing data: test_topic", "inventory", run)).isEqualTo(ticket);
-        assertThat(tickets.record(GapKind.MISSING_DATA, "test_topic", "Missing data: test_topic", "inventory", endedRun("two-ovens-owner"))).isEqualTo(ticket);
+        assertThat(tickets.record(GapKind.MISSING_DATA, "test_topic", "Missing data: test_topic", "inventory", endedRun("twin-outlets-owner"))).isEqualTo(ticket);
 
         assertThat(tickets.open()).filteredOn(open -> open.id() == ticket).singleElement().satisfies(open -> {
             assertThat(open.questions()).isEqualTo(2);
@@ -55,7 +55,7 @@ class GapTicketsIT {
     @Test
     void showsAMissingReportOnlyWhenManyQuestionsNeededIt() {
         for (int i = 1; i <= 5; i++) {
-            long ticket = tickets.record(GapKind.MISSING_REPORT, "test pattern", "Often asked", "reporting", endedRun("green-bowl-owner"));
+            long ticket = tickets.record(GapKind.MISSING_REPORT, "test pattern", "Often asked", "reporting", endedRun("green-basket-owner"));
             assertThat(tickets.open().stream().anyMatch(open -> open.id() == ticket)).as("after %d questions", i).isEqualTo(i == 5);
         }
     }

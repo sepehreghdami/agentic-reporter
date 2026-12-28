@@ -51,7 +51,7 @@ public final class AnswerText {
 
     /**
      * Texts from the database can stand in an answer, and somebody may have written an address into the name of a product.
-     * An image would send data to that address as soon as the page shows it (DESIGN.md, section 15).
+     * An image would send data to that address as soon as the page shows it (docs/ARCHITECTURE.md, "Security").
      */
     static String clean(String markdown) {
         String text = IMAGE_OR_LINK.matcher(markdown).replaceAll("$1");

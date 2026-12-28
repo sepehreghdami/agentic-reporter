@@ -12,7 +12,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtGra
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
-/** Every request carries the login token of the ERP. There are no sessions and no cookies, so CSRF protection is not needed. */
+/** Every request carries the login token of the shop system. There are no sessions and no cookies, so CSRF protection is not needed. */
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
 

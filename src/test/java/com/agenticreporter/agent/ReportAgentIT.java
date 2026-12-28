@@ -49,8 +49,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @IntegrationTest
 class ReportAgentIT {
 
-    private static final String OWNER = "restaurant-two-owner";
-    private static final String MANAGER = "restaurant-two-central";
+    private static final String OWNER = "gadget-shop-owner";
+    private static final String MANAGER = "gadget-shop-central";
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 22);
     private static final BudgetProperties BUDGET = new BudgetProperties(Duration.ofMinutes(3), 20, 40, 16_000, Duration.ofSeconds(30));
     private static final String SALES_YESTERDAY = "{\"purpose\": \"Sales yesterday\", \"from\": \"2026-12-21\", \"to\": \"2026-12-21\"}";
@@ -90,7 +90,7 @@ class ReportAgentIT {
     }
 
     private static String sales(JsonNode result) {
-        return "Sales were " + result.get("data").get(0).get(0).asString() + " thousand toman from " + result.get("data").get(0).get(1).asString() + " orders.";
+        return "Sales were " + result.get("data").get(0).get(0).asString() + " euros from " + result.get("data").get(0).get(1).asString() + " orders.";
     }
 
     private static String textOf(Answer answer) {
@@ -133,7 +133,7 @@ class ReportAgentIT {
 
     @Test
     void showsAnAnswerInOtherLettersIfTheSecondOneIsWorse() {
-        model.plays(calls("get_sales", SALES_YESTERDAY), says(result -> "فروش دیروز خوب بود."), says("Sales were 987,654 thousand toman."));
+        model.plays(calls("get_sales", SALES_YESTERDAY), says(result -> "فروش دیروز خوب بود."), says("Sales were 987,654 euros."));
 
         Answer answer = agent.answer(run(OWNER, "How much did we sell yesterday?"), List.of()).answer();
 
@@ -143,12 +143,12 @@ class ReportAgentIT {
     @Test
     void givesTheModelTheGuideTheBusinessAndTheConversation() {
         model.plays(says("Hello."));
-        agent.answer(run(OWNER, "And in North?"), List.of(new Exchange("How much did we sell yesterday?", "110,822 thousand toman.")));
+        agent.answer(run(OWNER, "And in North?"), List.of(new Exchange("How much did we sell yesterday?", "9,482.30 euros.")));
 
         Prompt prompt = model.prompts().getFirst();
-        assertThat(systemText(prompt)).contains("write one SELECT with run_sql", "Gross margin: SUM(net)", "رستوران دو", "| last week | 2026-12-14 | 2026-12-20 |",
+        assertThat(systemText(prompt)).contains("write one SELECT with run_sql", "Gross margin: SUM(net)", "Gadget Shop", "| last week | 2026-12-14 | 2026-12-20 |",
                 "| the same days of last month | 2026-11-01 | 2026-11-21 |", "The week starts on Monday").doesNotContain("[sql]", "[costs]", "<<", "query_data");
-        assertThat(prompt.getInstructions()).extracting(message -> message.getText()).containsSubsequence("How much did we sell yesterday?", "110,822 thousand toman.", "And in North?");
+        assertThat(prompt.getInstructions()).extracting(message -> message.getText()).containsSubsequence("How much did we sell yesterday?", "9,482.30 euros.", "And in North?");
         assertThat(toolNames(prompt)).isSorted().contains("get_profit", "run_sql", "lookup", "calculate", "show_chart", "update_plan", "ask_owner", "report_missing_data")
                 .doesNotContain("query_data").hasSize(13);
     }
@@ -159,8 +159,8 @@ class ReportAgentIT {
         agent.answer(run(MANAGER, "What is our margin?", false, BUDGET), List.of());
 
         assertThat(toolNames(model.prompts().getFirst())).doesNotContain("get_profit", "run_sql").contains("query_data");
-        assertThat(systemText(model.prompts().getFirst())).contains("This user may not see costs and margins", "query_data", "مرکزی")
-                .doesNotContain("get_profit", "run_sql", "unit_cost", "Gross margin", "شمال");
+        assertThat(systemText(model.prompts().getFirst())).contains("This user may not see costs and margins", "query_data", "Central")
+                .doesNotContain("get_profit", "run_sql", "unit_cost", "Gross margin", "North");
         assertThat(toolReplies(model.prompts().getLast())).extracting(reply -> reply.get("error").asString()).containsExactly("UNKNOWN_TOOL", "UNKNOWN_TOOL");
     }
 
@@ -207,7 +207,7 @@ class ReportAgentIT {
 
     @Test
     void givesTheModelASecondChanceAfterAWrongNumber() {
-        model.plays(calls("get_sales", SALES_YESTERDAY), says("Sales were 987,654 thousand toman."), says(ReportAgentIT::sales));
+        model.plays(calls("get_sales", SALES_YESTERDAY), says("Sales were 987,654 euros."), says(ReportAgentIT::sales));
 
         Answer answer = agent.answer(run(OWNER, "How much did we sell yesterday?"), List.of()).answer();
 
@@ -223,20 +223,20 @@ class ReportAgentIT {
         Answer answer = agent.answer(run(OWNER, "How much did we sell yesterday?"), List.of()).answer();
 
         assertThat(answer.kind()).isEqualTo(AnswerKind.ANSWER);
-        assertThat(textOf(answer)).contains("نتوانستم").doesNotContain("987");
+        assertThat(textOf(answer)).contains("I could not").doesNotContain("987");
         assertThat(answer.blocks().getLast()).isInstanceOfSatisfying(Block.Table.class, table -> assertThat(table.resultId()).isEqualTo("r1"));
     }
 
     @Test
     void neverShowsATextThatWasCutOrRefused() {
-        model.plays(isCut(), says("We sell food."));
-        assertThat(textOf(agent.answer(run(OWNER, "What do we sell?"), List.of()).answer())).isEqualTo("We sell food.");
+        model.plays(isCut(), says("We sell gadgets."));
+        assertThat(textOf(agent.answer(run(OWNER, "What do we sell?"), List.of()).answer())).isEqualTo("We sell gadgets.");
         endRun();
 
         model.plays(refuses(), refuses());
         Answer answer = agent.answer(run(OWNER, "What do we sell?"), List.of()).answer();
         assertThat(answer.kind()).isEqualTo(AnswerKind.MESSAGE);
-        assertThat(textOf(answer)).contains("نتوانستم");
+        assertThat(textOf(answer)).contains("I could not");
     }
 
     @Test
@@ -334,10 +334,10 @@ class ReportAgentIT {
 
     @Test
     void warnsAboutTypicalMistakesInAQuery() {
-        model.plays(calls("run_sql", "{\"purpose\": \"x\", \"sql\": \"SELECT sum(net) AS s FROM order_items WHERE product = 'لاتهه'\"}"), says("Nothing."));
-        agent.answer(run(OWNER, "How many lattes?"), List.of());
+        model.plays(calls("run_sql", "{\"purpose\": \"x\", \"sql\": \"SELECT sum(net) AS s FROM order_items WHERE product = 'Wirelss mouse'\"}"), says("Nothing."));
+        agent.answer(run(OWNER, "How many mice did we sell?"), List.of());
 
-        assertThat(lastToolReply(model.prompts().getLast()).get("notes").toString()).contains("no date filter", "There is no product named لاتهه", "لاته");
+        assertThat(lastToolReply(model.prompts().getLast()).get("notes").toString()).contains("no date filter", "There is no product named Wirelss mouse", "Wireless mouse");
     }
 
     @Test
@@ -357,20 +357,20 @@ class ReportAgentIT {
     void readsOneViewWithFixedParametersWhenSqlIsOff() {
         model.plays(calls("query_data", """
                 {"purpose": "Refunds", "view": "orders", "measures": [{"function": "sum", "column": "net"}, {"function": "count_distinct", "column": "employee"}],
-                 "filters": [{"column": "business_date", "operator": ">=", "value": "2026-12-01"}, {"column": "channel", "operator": "in", "value": ["DELIVERY", "it's"]}],
+                 "filters": [{"column": "business_date", "operator": ">=", "value": "2026-12-01"}, {"column": "channel", "operator": "in", "value": ["APP", "it's"]}],
                  "group_by": ["branch"], "order_by": "sum_net", "direction": "desc", "limit": 5}"""), says("Done."));
-        Run run = run(OWNER, "Sales of delivery?", false, BUDGET);
+        Run run = run(OWNER, "Sales in the app?", false, BUDGET);
         agent.answer(run, List.of());
 
         assertThat(lastToolReply(model.prompts().getLast()).get("columns").toString()).isEqualTo("[\"branch\",\"sum_net\",\"count_distinct_employee\"]");
-        assertThat(steps.of(run.id()).getFirst().executed()).contains("channel IN ('DELIVERY', 'it''s')", "ORDER BY sum_net DESC", "LIMIT 5");
+        assertThat(steps.of(run.id()).getFirst().executed()).contains("channel IN ('APP', 'it''s')", "ORDER BY sum_net DESC", "LIMIT 5");
     }
 
     @Test
     void writesDatesInTheCalendarOfTheBusiness() {
         model.plays(calls(new Call("get_sales", "{\"purpose\": \"x\", \"from\": \"1405-09-29\", \"to\": \"1405-09-30\", \"group_by\": \"day\"}"),
                 new Call("lookup", "{\"purpose\": \"x\", \"text\": \"۱۵ آذر\"}")), says("Done."));
-        agent.answer(run("cafe-one-owner", "فروش دو روز آخر آذر؟"), List.of());
+        agent.answer(run("bookshop-one-owner", "فروش دو روز آخر آذر؟"), List.of());
 
         assertThat(systemText(model.prompts().getFirst())).contains("Now: Tuesday 1 Dey 1405 (22 December 2026)", "| last month | 2026-11-22 | 2026-12-21 | Azar 1405, month_label 1405-09 |",
                 "| last week | 2026-12-12 | 2026-12-18 | 21 Azar 1405 to 27 Azar 1405 |").doesNotContain("this month, complete days");
@@ -380,9 +380,9 @@ class ReportAgentIT {
 
     @Test
     void recordsWhatTheSystemDoesNotHave() {
-        model.plays(calls("report_missing_data", "{\"topic\": \"stock\", \"detail\": \"How much milk is left\"}"),
+        model.plays(calls("report_missing_data", "{\"topic\": \"stock\", \"detail\": \"How many headphones are left\"}"),
                 says(reply -> "I cannot say this. The request was recorded (no. " + reply.get("ticket").asString() + ")."));
-        Answer answer = agent.answer(run(OWNER, "How much milk is left?"), List.of()).answer();
+        Answer answer = agent.answer(run(OWNER, "How many headphones are left?"), List.of()).answer();
 
         assertThat(answer.kind()).isEqualTo(AnswerKind.MESSAGE);
         assertThat(answer.label()).isNull();
