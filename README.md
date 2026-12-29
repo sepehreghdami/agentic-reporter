@@ -8,6 +8,10 @@ People ask *"What were the top 3 selling products last month?"* or *"Why were sa
 
 Built with Java 21, Spring Boot 4, Spring AI 2 and PostgreSQL 17.
 
+<img src="docs/images/page-en.png" width="760" alt="The web page: a question about the top 3 products is answered with a sentence and a table, a question about daily sales with a chart">
+
+*The web page with a sample shop. Ready-made reports give both answers, so they need no model and no key.*
+
 | | |
 |---|---|
 | **Safe by construction** | The model never gets a connection, a password or a tenant id. Row-level security, a signed access card per query, a read-only database user and an SQL parser stand between the model and the data |
@@ -30,6 +34,7 @@ Built with Java 21, Spring Boot 4, Spring AI 2 and PostgreSQL 17.
 - [Production readiness](#production-readiness)
 - [API](#api)
 - [State of the project](#state-of-the-project)
+- [License](#license)
 
 ## Architecture and data flow
 
@@ -444,3 +449,7 @@ Every request needs a bearer token. In development, `POST /api/v1/dev/token` giv
 ## State of the project
 
 The automatic tests cover everything described here, with a scripted model. With real models there was only a first look: ten questions about an earlier sample domain, with the same loop, guard and lock. The figures were right, but "why" answers did not always name every cause. The present sample domain has not been tried with a real model, and there was no load test. [What is proven and what is not](docs/ARCHITECTURE.md#what-is-proven-and-what-is-not) has the details.
+
+## License
+
+[Apache License 2.0](LICENSE). You may use, change and sell this code. Keep the license and the notices, and say what you have changed.

@@ -15,6 +15,13 @@
     <version>0.1.0-SNAPSHOT</version>
     <name>Java Agentic Database Reporter</name>
     <description>A reference architecture for asking a SQL database questions in natural language, with LLM tool calling in Java</description>
+    <url>https://github.com/sepehreghdami/agentic-reporter</url>
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+        </license>
+    </licenses>
 
     <properties>
         <java.version>21</java.version>
