@@ -8,6 +8,8 @@ People ask *"What were the top 3 selling products last month?"* or *"Why were sa
 
 Built with Java 21, Spring Boot 4, Spring AI 2 and PostgreSQL 17.
 
+> **This is a learning project.** It works through one question from start to end: *how do we add AI to a business system that already exists?* It shows one complete answer and the reason for each decision. Your business has its own needs, so use it to find your own approach, not as a recipe. [Finding your own approach](#finding-your-own-approach) names our assumptions and other ways to go.
+
 <img src="docs/images/page-en.png" width="760" alt="The web page: a question about the top 3 products is answered with a sentence and a table, a question about daily sales with a chart">
 
 *The web page with a sample shop. Ready-made reports give both answers, so they need no model and no key.*
@@ -24,6 +26,7 @@ Built with Java 21, Spring Boot 4, Spring AI 2 and PostgreSQL 17.
 ## Contents
 
 - [Architecture and data flow](#architecture-and-data-flow)
+- [Finding your own approach](#finding-your-own-approach)
 - [Quickstart](#quickstart)
 - [Configuration](#configuration)
 - [Development and maintenance](#development-and-maintenance)
@@ -83,6 +86,52 @@ The bold steps are the pipeline: **User Query → Schema Context & Prompt Assemb
 **Reports are ordinary use cases.** The REST API and the tools call the same Java classes. Their figures are labelled *certified*, those of free SQL *computed*.
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains every part and its reasons.
+
+## Finding your own approach
+
+We assumed that the business is already there: its system runs, its data is in PostgreSQL, and many customers share that database. The question was how to add AI to it with the best quality and the least waste. This repository is the answer we came to **under these assumptions**. For your business there may well be a better one.
+
+Every step in the diagram above is an abstraction: a job that has to be done, and one way of doing it. The job usually stays. The way can change.
+
+### Questions to ask yourself first
+
+| Question | What we assumed | If it is different for you |
+|---|---|---|
+| What do people really ask? | A few common questions and many unexpected ones | If twenty questions cover nearly everything, ready-made reports behind buttons may be enough, without a model |
+| How much extra load can the main system take? | Small, limited queries are fine | Let the assistant read from a copy, see the example below |
+| Who else needs the same figures? | Only this assistant and its REST API | If dashboards and spreadsheets need them too, define "sales" once in a semantic layer, and let the tools ask that layer |
+| How strictly must customers be separated? | They share tables, and row-level security separates them | A database for each customer separates more strongly, but is more work to operate |
+| May data leave your servers? | The provider of the model may see names of products, branches and employees, and up to 20 rows per result | Run an open model on your own servers, and test first whether it uses the tools well enough |
+| Where do people want to ask? | On a page of its own | Build the REST API into the application they already use, or offer the tools over MCP to an assistant they already have |
+| What does a wrong figure cost? | Much, so we show no text rather than a wrong number | If the figures go into the tax return, switch free SQL off with `reporter.sql.enabled` |
+
+### Example: take the load off the main system
+
+By default the assistant reads from the same PostgreSQL that the shop works with. The limits for time, rows and parallel questions keep that load small, but they do not remove it. If that is too much for your system, separate the two:
+
+| Where the assistant reads | How fresh the data is | What changes in this project |
+|---|---|---|
+| The main database (as here) | Always current | Nothing |
+| A read replica of it | Usually seconds behind | Set `REPORTS_DB_URL`. Views, users and row-level security come along with the replica |
+| A second PostgreSQL only for reports, filled by logical replication or a scheduled job | Seconds to a day behind, depending on how you fill it | Set `REPORTS_DB_URL`, and create the views, users and row-level security there too. Copy `card.secret` as well: the main database signs the access card, the second one checks it. In return you can store the data in a form that suits reports, such as totals per day |
+| A data warehouse or lakehouse | Often minutes to a day behind | More work. [LockedDatabase](src/main/java/com/agenticreporter/data/LockedDatabase.java) and the lock use features of PostgreSQL, so you need the row filters of the new system. The SQL of the reports and the list of functions in the guard must fit its dialect. The loop, the budget, the number check, the stored results and the page stay |
+
+We have tested only the first row.
+
+**Watch out for old data.** With a copy that is filled every night, "How much did we sell today?" gives a number that is far too small. The number check does not notice it, because the number does stand in a result. So the model and the user must know where the data ends. The place for this is `dataUntil` in [DataTime](src/main/java/com/agenticreporter/reports/DataTime.java). Here it returns the current time, because there is only one database. With a copy, return the time of the last update, and show the day as well: the texts that use it show only the time of day.
+
+Begin with the simplest way that fits, and change it when measurements show that you must.
+
+### What we would keep in every variant
+
+- The model decides, the code protects.
+- The user and the tenant come from the login, never from the text of the model.
+- Every number in an answer comes from a result, not from the memory of the model.
+- Every question has limits, and every step is recorded.
+
+Which variant is better for you is decided by real questions with known answers. Collect them early. This repository does not have such a collection yet.
+
+Have you found a better way for your case? [Open an issue](https://github.com/sepehreghdami/agentic-reporter/issues) and tell us about it.
 
 ## Quickstart
 
@@ -175,7 +224,7 @@ Secrets come from the environment only. The profile `dev` also reads `.env`.
 | `ANTHROPIC_API_KEY` | all | Key for the default model |
 | `OPENROUTER_API_KEY` | `openrouter` | Key for the cheaper model |
 | `DEV_LOGIN_KEY` | `dev` | Signs the development login. Empty means a new key at every start |
-| `DB_URL`, `REPORTS_DB_URL` | production | The database, and optionally a replica for reports |
+| `DB_URL`, `REPORTS_DB_URL` | production | The database, and optionally [another one for reports](#example-take-the-load-off-the-main-system) |
 | `DB_OWNER_PASSWORD`, `DB_APP_PASSWORD`, `DB_AI_PASSWORD`, `DB_AI_BASIC_PASSWORD` | production | One password per database user |
 | `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` | production | Who signs the login tokens |
 
