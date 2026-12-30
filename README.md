@@ -2,29 +2,40 @@
 
 [🇮🇷 نسخه فارسی (Persian README)](README.fa.md)
 
-**An enterprise reference architecture for querying SQL databases in natural language, using LLM tool calling in Java.**
+**A worked example of how a business that already has a backend can add an AI reporter to it, and keep cost and effort low by reusing what is already there.**
 
-People ask *"What were the top 3 selling products last month?"* or *"Why were sales lower last week?"*. A model decides which figures it needs, gets them through a small set of tools, and answers with text, tables and charts. The code around the model decides what it may see, how much it may use, and whether its numbers may be shown.
+Your system is running. It has a database, use cases and perhaps a REST API. Now people want to ask it *"How much did we sell yesterday?"* or *"Why were sales lower last week?"* and get an answer with text, tables and charts. This project shows one complete way to add that in Java, without writing your reports a second time.
+
+Every question goes through these steps in order and stops at the first one that can answer it:
+
+1. **A ready answer.** Frequent questions go straight to a ready-made report. No model is called, so there is no model to pay for.
+2. **A use case that already exists.** For other questions, a model chooses among the use cases of the backend. They are its tools.
+3. **A query on the views.** Only if there is no ready answer and no use case fits, the model writes a query. It reaches a few read-only views, never the tables.
+
+**The project is not made for one kind of business.** We explain it with a café, and the sample data belongs to small shops. Only one package knows what is sold, and you replace it with your own.
 
 Built with Java 21, Spring Boot 4, Spring AI 2 and PostgreSQL 17.
 
-> **This is a learning project.** It works through one question from start to end: *how do we add AI to a business system that already exists?* It shows one complete answer and the reason for each decision. Your business has its own needs, so use it to find your own approach, not as a recipe. [Finding your own approach](#finding-your-own-approach) names our assumptions and other ways to go.
+> **This is a learning project.** It shows one complete answer and the reason for each decision. Your business has its own needs, so use it to find your own approach, not as a recipe. [Finding your own approach](#finding-your-own-approach) names our assumptions and other ways to go.
 
 <img src="docs/images/demo-en.gif" width="760" alt="Animation of the web page in five steps: the top 3 products of last month as a sentence and a table, the steps behind that answer, the daily sales as a line chart, both branches as a bar chart for the owner, and the same question asked by a branch manager, who sees only their own branch">
 
-*The web page with a sample shop, half a minute without sound. The dark line at the bottom was added for the video. Ready-made reports answer all of these questions, so they need no model and no key.*
+*The web page with a sample shop, half a minute without sound. The dark line at the bottom was added for the video. All of these questions end at step 1: a ready answer, without a model and without a key.*
 
 | | |
 |---|---|
+| **Reuses your backend** | The REST API and the assistant call the same use cases. A report is written once and has one definition |
+| **Ready answers first** | Frequent questions need no model. A repeated question gets its earlier answer again, if that came from reports and the data has not changed |
+| **Queries last** | Free SQL is the last step, for questions that nobody has foreseen. One switch turns it off |
 | **Safe by construction** | The model never gets a connection, a password or a tenant id. Row-level security, a signed access card per query, a read-only database user and an SQL parser stand between the model and the data |
 | **Checked numbers** | Every amount in an answer must stand in a query result. If not, the answer is not shown |
-| **Two ways to figures** | Ready-made reports with fixed definitions first, guarded free SQL for everything else |
 | **Bounded** | Limits for time, tokens, tool calls and dollars per question, per user and per tenant |
-| **Reusable core** | The domain (a shop) is one replaceable package. A test keeps the core free of it |
+| **Fits other domains** | The domain (here a shop) is one replaceable package. A test keeps the core free of it |
 | **Runs without a key** | Reports, frequent questions, the web page and all tests work without a model |
 
 ## Contents
 
+- [Where it saves money and time](#where-it-saves-money-and-time)
 - [Architecture and data flow](#architecture-and-data-flow)
 - [Finding your own approach](#finding-your-own-approach)
 - [Quickstart](#quickstart)
@@ -39,17 +50,39 @@ Built with Java 21, Spring Boot 4, Spring AI 2 and PostgreSQL 17.
 - [State of the project](#state-of-the-project)
 - [License](#license)
 
+## Where it saves money and time
+
+Example: a café with two branches. Its ordering system already has a use case that reports sales per day, branch or channel.
+
+| The owner asks | Who answers | What the model does | What you build |
+|---|---|---|---|
+| *How much did we sell yesterday?* | **1. A ready answer.** The question is on the list of frequent questions | Nothing, it is not called | One row for each language in the table `quick_question`: the wordings, the report and a sentence |
+| *Compare our branches, last week with the week before* | **2. The use case for sales** | Chooses the use case, fills in the period and the grouping, writes the answer | A small tool class that calls the use case |
+| *What do people often buy together with a coffee?* | **3. A query on the views.** There is no ready answer, and no use case knows this | Writes one `SELECT`, corrects it if it fails, writes the answer | The views and their description, once for all questions |
+
+The steps are the same for a clinic, a hotel or a warehouse. Only the use cases and the views are different.
+
+**What keeps this order.** Java looks for a ready answer before it calls a model. After that the model decides, and its [guide](src/main/resources/guide/guide.md) tells it to use the ready-made reports first. For a hard question such as "why", it can combine several reports and queries. You can see where the figures come from: figures from use cases are labelled *certified*, those from its own queries *computed*.
+
+**Questions can move up.** If the model writes the same kind of query again and again, `GET /api/v1/admin/gaps` shows it. Then a use case is missing. Build it, and the next question of this kind ends at step 2. If everybody asks it, make it a ready answer.
+
+**Your use cases take the place of ours.** The six in [pack.shop.report](src/main/java/com/agenticreporter/pack/shop/report) stand for those that your backend already has. A tool class connects one of them to the model: it passes on the user from the login and returns the result as rows and columns. [How to add custom agent tools](#how-to-add-custom-agent-tools) shows a complete one.
+
+**We have not measured the saving.** It is certain that a ready answer needs no call to a model. How much you save in total depends on how many of your questions end at step 1 or 2. The table `run` holds the cost and the time of every question, so you can measure it for your business.
+
 ## Architecture and data flow
 
 ```mermaid
 flowchart TD
     q(["User query"]) --> pre{"Quick question or<br/>stored answer?"}
-    pre -->|yes| report["Ready-made report,<br/>no model needed"]
+    pre -->|yes| report["<b>Step 1: ready answer</b><br/>no model needed"]
     pre -->|no| context["<b>Schema context and prompt assembly</b><br/>guide, five views, definitions,<br/>names, table of dates"]
-    context --> model["<b>LLM tool calling / SQL generator</b><br/>chooses the next step"]
+    context --> model["<b>LLM tool calling</b><br/>chooses the next step"]
     model -->|"tool call"| gate["Tool gate<br/>budget, strict input, step log"]
-    gate --> guard["<b>Safety and validation layer</b><br/>SQL parser with allow lists,<br/>signed access card"]
-    guard --> db[("<b>SQL execution</b><br/>read-only user, views,<br/>row-level security, 5 s")]
+    gate -->|"first choice"| usecase["<b>Step 2: existing use case</b><br/>the same Java class as<br/>behind the REST API"]
+    gate -->|"only if no use case fits"| guard["<b>Step 3: query on the views</b><br/>SQL parser with allow lists"]
+    usecase --> db[("<b>SQL execution</b><br/>signed access card, read-only user,<br/>views, row-level security, 5 s")]
+    guard --> db
     db -->|"first 20 rows and notes"| model
     guard -.->|"error that says what to change"| model
     db -.->|"SQL error, timeout"| model
@@ -61,9 +94,11 @@ flowchart TD
     report --> answer
 ```
 
-The bold steps are the pipeline: **User Query → Schema Context & Prompt Assembly → LLM Tool Calling / SQL Generator → Safety & Validation Layer → SQL Execution → Natural Language Synthesis → User Response**. The middle of it is a loop. The model looks at each result and decides on the next step, until it can answer.
+A ready answer goes straight from the question to the response. For everything else the bold steps are the pipeline: **User Query → Schema Context & Prompt Assembly → LLM Tool Calling → Existing Use Case, or else a Checked Query → SQL Execution → Natural Language Synthesis → User Response**. The middle of it is a loop. The model looks at each result and decides on the next step, until it can answer.
 
 ### Key decisions
+
+**Use what is there, query last.** Reports are ordinary use cases that know nothing about AI. The REST API and the tools call the same Java classes, so a page and the assistant cannot disagree about what "sales" means. Free SQL is only the way out for questions that no use case covers.
 
 **The model decides, the code protects.** A model can only write text. Java reads the text and decides what to run. So everything that code decides can be guaranteed, and nothing depends on the model obeying its prompt.
 
@@ -83,8 +118,6 @@ The bold steps are the pipeline: **User Query → Schema Context & Prompt Assemb
 
 **A wrong number is worse than a dry answer.** If a number in the text stands in no result, the model gets one more chance. After that the user sees the tables without the text.
 
-**Reports are ordinary use cases.** The REST API and the tools call the same Java classes. Their figures are labelled *certified*, those of free SQL *computed*.
-
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains every part and its reasons.
 
 ## Finding your own approach
@@ -97,6 +130,7 @@ Every step in the diagram above is an abstraction: a job that has to be done, an
 
 | Question | What we assumed | If it is different for you |
 |---|---|---|
+| Which use cases does your system already have? | A few reports with good filters, which the REST API uses as well | If there are none, begin with the views, and build a use case for each kind of question that comes again and again |
 | What do people really ask? | A few common questions and many unexpected ones | If twenty questions cover nearly everything, ready-made reports behind buttons may be enough, without a model |
 | How much extra load can the main system take? | Small, limited queries are fine | Let the assistant read from a copy, see the example below |
 | Who else needs the same figures? | Only this assistant and its REST API | If dashboards and spreadsheets need them too, define "sales" once in a semantic layer, and let the tools ask that layer |
@@ -497,7 +531,7 @@ Every request needs a bearer token. In development, `POST /api/v1/dev/token` giv
 
 ## State of the project
 
-The automatic tests cover everything described here, with a scripted model. With real models there was only a first look: ten questions about an earlier sample domain, with the same loop, guard and lock. The figures were right, but "why" answers did not always name every cause. The present sample domain has not been tried with a real model, and there was no load test. [What is proven and what is not](docs/ARCHITECTURE.md#what-is-proven-and-what-is-not) has the details.
+The automatic tests cover everything described here, with a scripted model. With real models there was only a first look: ten questions about an earlier sample domain, with the same loop, guard and lock. The figures were right, but "why" answers did not always name every cause. The present sample domain has not been tried with a real model, and there was no load test. Nor have we measured how much money and time the ready answers and the use cases save. [What is proven and what is not](docs/ARCHITECTURE.md#what-is-proven-and-what-is-not) has the details.
 
 ## License
 
