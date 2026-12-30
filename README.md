@@ -10,9 +10,9 @@ Built with Java 21, Spring Boot 4, Spring AI 2 and PostgreSQL 17.
 
 > **This is a learning project.** It works through one question from start to end: *how do we add AI to a business system that already exists?* It shows one complete answer and the reason for each decision. Your business has its own needs, so use it to find your own approach, not as a recipe. [Finding your own approach](#finding-your-own-approach) names our assumptions and other ways to go.
 
-<img src="docs/images/page-en.png" width="760" alt="The web page: a question about the top 3 products is answered with a sentence and a table, a question about daily sales with a chart">
+<img src="docs/images/demo-en.gif" width="760" alt="Animation of the web page in five steps: the top 3 products of last month as a sentence and a table, the steps behind that answer, the daily sales as a line chart, both branches as a bar chart for the owner, and the same question asked by a branch manager, who sees only their own branch">
 
-*The web page with a sample shop. Ready-made reports give both answers, so they need no model and no key.*
+*The web page with a sample shop, half a minute without sound. The dark line at the bottom was added for the video. Ready-made reports answer all of these questions, so they need no model and no key.*
 
 | | |
 |---|---|
